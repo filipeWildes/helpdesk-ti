@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Cantos retos na estrutura visual (cartões, tabelas, faixas, modais, campos e badges).
+ * Botões, links clicáveis e seus conteúdos mantêm o arredondamento.
+ */
+*:not(
+  :is(
+    button,
+    button *,
+    a[href],
+    a[href] *,
+    [role="button"],
+    [role="button"] *
+  )
+) {
+  border-radius: 0 !important;
+}
+
+/*
+ * Exceções pedidas para a interface: menu lateral totalmente reto,
+ * faixas de alerta, barra de pesquisa e seletor de exibição arredondados.
+ */
+aside.sidebar,
+aside.sidebar * {
+  border-radius: 0 !important;
+}
+
+/* Miniaturas de perfil continuam circulares, inclusive dentro do menu lateral. */
+html [data-photo-round="true"],
+html aside.sidebar [data-photo-round="true"] {
+  border-radius: 9999px !important;
+}
+
+/*
+ * Menu lateral com rolagem própria no desktop: quando as cascatas abertas
+ * passam da altura da tela, a navegação rola e o rodapé (perfil e Sair)
+ * permanece visível.
+ */
+@media (min-width: 768px) {
+  aside.sidebar nav {
+    scrollbar-width: thin;
+    scrollbar-color: #475569 transparent;
+    overscroll-behavior: contain;
+  }
+}
+
+div.alert-banner,
+div.alert-inline {
+  border-radius: 0.75rem !important;
+}
+
+div.list-toolbar,
+div.list-toolbar div.search-field {
+  border-radius: 0.75rem !important;
+}
+
+div.list-toolbar input[name="q"] {
+  border-radius: 0.5rem !important;
+}
+
+form.panel-mode-switch {
+  border-radius: 0.75rem !important;
+}
+
+/* Janelas modal mantêm a borda arredondada. */
+div.modal-panel {
+  border-radius: 0.75rem !important;
+}
+
+html[data-photos="hidden"] [data-photo-toggle="true"] {
+  display: none !important;
+}
+
+::selection {
+  background-color: #c7d2fe;
+}
+
+/* Rolagem discreta para as listas longas */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+/*
+ * Tabelas longas: a barra horizontal fica junto da área visível da tabela,
+ * em vez de exigir rolar a página inteira até o fim. O cabeçalho acompanha a rolagem.
+ */
+.table-scroll {
+  max-height: calc(100dvh - 30rem);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #fff;
+}
+
+.table-scroll tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Listagens: ocupam todo o espaço restante do monitor. */
+@media (min-width: 768px) {
+  .ticket-list-shell,
+  .list-shell {
+    height: calc(100dvh - 4rem);
+  }
+}
+
+@media (min-width: 768px) {
+  .table-fill {
+    height: 100%;
+    min-height: 0;
+    flex: 1;
+    max-height: none;
+  }
+}
+
+/* Alertas inline padronizados: mesma estrutura em todo o sistema. */
+@layer components {
+  .alert-inline {
+    @apply mb-4 flex items-start gap-2.5 rounded-xl border border-l-4 px-4 py-3 text-sm font-medium shadow-sm;
+  }
+  .alert-inline-error {
+    @apply border-rose-200 border-l-rose-500 bg-rose-50 text-rose-800;
+  }
+  .alert-inline-success {
+    @apply border-emerald-200 border-l-emerald-500 bg-emerald-50 text-emerald-800;
+  }
+  .alert-inline-info {
+    @apply border-indigo-200 border-l-indigo-500 bg-indigo-50 text-indigo-800;
+  }
+}
+
+/* Cabeçalhos ordenáveis, aplicados a todas as tabelas de dados. */
+.sortable-th {
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.sortable-th:hover,
+.sortable-th:focus-visible {
+  color: #4338ca;
+  outline: none;
+}
+
+.sortable-th:focus-visible {
+  box-shadow: inset 0 0 0 2px #a5b4fc;
+}
+
+.sort-indicator {
+  display: inline-block;
+  margin-left: 0.35rem;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+.sortable-th[aria-sort="ascending"] .sort-indicator,
+.sortable-th[aria-sort="descending"] .sort-indicator {
+  color: #4f46e5;
+}
+
+/*
+ * Os quadros do dashboard ocupam a mesma altura no desktop; o conteúdo mais longo
+ * rola dentro do próprio quadro, sem deixar cartões de tamanhos diferentes.
+ */
+.dashboard-card {
+  height: 24rem;
+}
