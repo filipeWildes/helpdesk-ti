@@ -58,13 +58,18 @@ html aside.sidebar [data-photo-round="true"] {
   }
 }
 
-div.alert-banner,
 div.alert-inline {
   border-radius: 0.75rem !important;
 }
 
 div.list-toolbar,
 div.list-toolbar div.search-field {
+  border-radius: 0.75rem !important;
+}
+
+/* Barras de categorias (chamados, lixeiras, equipamentos e insumos). */
+div.section-panel,
+div.lixeira-tabs {
   border-radius: 0.75rem !important;
 }
 
@@ -81,12 +86,109 @@ div.modal-panel {
   border-radius: 0.75rem !important;
 }
 
-html[data-photos="hidden"] [data-photo-toggle="true"] {
-  display: none !important;
+/* Barra de progresso da tela de espera do envio de chamado. */
+@keyframes slide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(360%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes slide {
+    0%,
+    100% {
+      transform: translateX(80%);
+    }
+  }
+}
+
+/*
+ * Área rolável dos modais: garante barra de rolagem sempre visível (o reset
+ * global deixa a barra fina) para que o rodapé com os botões fique alcançável.
+ */
+.modal-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: auto;
+  scrollbar-color: #94a3b8 #f1f5f9;
+}
+
+.modal-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+
+.modal-scroll::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+.modal-scroll::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border: 2px solid #f1f5f9;
+  border-radius: 9999px;
+}
+
+.modal-scroll::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/*
+ * Rodapé de formulário dentro de modal: fica fixo no pé da janela enquanto o
+ * conteúdo rola, para os botões de ação nunca saírem da área visível.
+ */
+.modal-scroll form > div:last-child {
+  position: sticky;
+  bottom: -1.25rem;
+  z-index: 2;
+  margin-top: auto;
+  padding-top: 0.75rem;
+  padding-bottom: 1.25rem;
+  background: #fff;
 }
 
 ::selection {
   background-color: #c7d2fe;
+}
+
+/*
+ * Todo botão clicável precisa reagir ao cursor. O realce escurece levemente o
+ * botão, inclusive os que já têm cor de hover própria, para o clique ficar
+ * evidente em qualquer parte do sistema.
+ */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+/*
+ * Alças de arrastar do modo "Personalizar painel": usam os cursores de mão
+ * padrão do navegador/sistema — aberta (`grab`) e fechada (`grabbing`) enquanto
+ * o botão do mouse está pressionado. No restante do sistema o cursor padrão
+ * continua valendo.
+ */
+.drag-handle {
+  cursor: grab;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+button:not(:disabled) {
+  transition:
+    filter 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+}
+
+button:not(:disabled):hover {
+  filter: brightness(0.94);
 }
 
 /* Rolagem discreta para as listas longas */
@@ -105,15 +207,85 @@ html[data-photos="hidden"] [data-photo-toggle="true"] {
   scrollbar-gutter: stable;
 }
 
-.table-scroll thead th {
+
+/*
+ * Títulos das colunas sempre visíveis: o cabeçalho acompanha a rolagem da lista. Vale
+ * para todas as tabelas de dados, inclusive as que rolam junto com a página.
+ */
+.table-scroll thead th,
+main table[data-columns-table] thead th {
   position: sticky;
   top: 0;
   z-index: 5;
   background: #fff;
+  box-shadow: inset 0 -1px 0 #e2e8f0;
+}
+
+/*
+ * Colunas fixas das listas: o Nº fica preso à esquerda e as Ações à direita
+ * quando a tabela rola na horizontal, então as duas continuam visíveis em
+ * qualquer lista. O fundo próprio evita que as células passem por baixo delas.
+ */
+main table[data-columns-table]:not([data-unlocked~="numero"]) th[data-column="numero"],
+main table[data-columns-table]:not([data-unlocked~="numero"]) td[data-column="numero"] {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #fff;
+}
+
+main table[data-columns-table]:not([data-unlocked~="acoes"]) th[data-column="acoes"],
+main table[data-columns-table]:not([data-unlocked~="acoes"]) td[data-column="acoes"] {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: #fff;
+}
+
+/* Os títulos fixos ficam acima dos títulos normais e das linhas. */
+main table[data-columns-table]:not([data-unlocked~="numero"]) thead th[data-column="numero"],
+main table[data-columns-table]:not([data-unlocked~="acoes"]) thead th[data-column="acoes"] {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  background: #fff;
+}
+
+/* A divisória do Nº é a própria borda direita da célula, igual às demais colunas. */
+
+main table[data-columns-table]:not([data-unlocked~="acoes"]) td[data-column="acoes"],
+main table[data-columns-table]:not([data-unlocked~="acoes"]) th[data-column="acoes"] {
+  border-left: 1px solid #f1f5f9;
+}
+
+/* As colunas fixas acompanham o realce da linha ao passar o mouse. */
+main table[data-columns-table]:not([data-unlocked~="numero"]) tbody tr:hover td[data-column="numero"],
+main table[data-columns-table]:not([data-unlocked~="acoes"]) tbody tr:hover td[data-column="acoes"] {
+  background: #f8fafc;
 }
 
 .table-scroll tbody tr:last-child td {
   border-bottom: 0;
+}
+
+/*
+ * Listagens compactas: as linhas de dados ficam mais próximas entre si, sem
+ * mexer no respiro do cabeçalho nem nos controles das células.
+ */
+main table tbody td,
+main table tbody th {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+/*
+ * Listas compactas: a miniatura da linha fica no tamanho das etiquetas da lista
+ * de rascunhos de e-mail (2 rem), para a altura da linha depender do texto e não
+ * da imagem do cadastro.
+ */
+main table[data-columns-table] tbody td [data-photo-toggle] {
+  height: 2rem;
+  width: 2rem;
 }
 
 /* Listagens: ocupam todo o espaço restante do monitor. */
@@ -133,10 +305,20 @@ html[data-photos="hidden"] [data-photo-toggle="true"] {
   }
 }
 
+/*
+ * Mensagens de aviso: aparecem apenas nos quadros flutuantes do canto superior
+ * direito. As faixas continuam no HTML (o quadro flutuante lê o texto delas),
+ * mas não ocupam espaço na página. Dentro de modais, o erro continua no próprio
+ * formulário.
+ */
+[data-flash-toasts="on"] .alert-inline:not([role="dialog"] *) {
+  display: none !important;
+}
+
 /* Alertas inline padronizados: mesma estrutura em todo o sistema. */
 @layer components {
   .alert-inline {
-    @apply mb-4 flex items-start gap-2.5 rounded-xl border border-l-4 px-4 py-3 text-sm font-medium shadow-sm;
+    @apply mb-4 flex w-full items-start gap-2.5 rounded-xl border border-l-4 px-4 py-3 text-sm font-medium shadow-sm;
   }
   .alert-inline-error {
     @apply border-rose-200 border-l-rose-500 bg-rose-50 text-rose-800;
@@ -153,7 +335,9 @@ html[data-photos="hidden"] [data-photo-toggle="true"] {
 .sortable-th {
   cursor: pointer;
   user-select: none;
-  white-space: nowrap;
+  /* O título pode ocupar mais de uma linha, inclusive quando a coluna é estreitada. */
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .sortable-th:hover,
@@ -180,9 +364,223 @@ html[data-photos="hidden"] [data-photo-toggle="true"] {
 }
 
 /*
+ * Linha que separa as colunas: arrastar essa borda do título muda a largura da coluna.
+ * A alça fica dentro do próprio título (que é `sticky`, logo já serve de referência
+ * para o posicionamento absoluto), sobre a borda direita, e vale para todas as listas.
+ */
+.col-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.col-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 15%;
+  bottom: 15%;
+  right: 0;
+  width: 1px;
+  background: #cbd5e1;
+  transition:
+    background-color 120ms ease,
+    width 120ms ease;
+}
+
+.col-resize-handle:hover::after,
+.col-resize-handle[data-active="1"]::after {
+  width: 2px;
+  background-color: #6366f1;
+}
+
+table[data-col-resizing="1"] {
+  cursor: col-resize;
+}
+
+/*
+ * Editor do corpo do e-mail (TipTap/ProseMirror): o documento dentro do editor segue o
+ * visual do e-mail enviado — parágrafos, listas, imagens e tabelas com bordas visíveis.
+ * A divisória das colunas é do próprio TipTap: arrastar muda a largura da coluna.
+ */
+.email-editor {
+  outline: none;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: #1e293b;
+}
+
+.email-editor p {
+  margin: 0.35rem 0;
+}
+
+.email-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.email-editor h2 {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.email-editor ul {
+  margin: 0.35rem 0;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.email-editor ol {
+  margin: 0.35rem 0;
+  padding-left: 1.25rem;
+  list-style: decimal;
+}
+
+.email-editor a {
+  color: #4f46e5;
+  text-decoration: underline;
+}
+
+.email-editor img {
+  max-width: 100%;
+  height: auto;
+  margin: 0.5rem 0;
+}
+
+.email-editor table {
+  margin: 0.5rem 0;
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.email-editor th,
+.email-editor td {
+  position: relative;
+  min-width: 2rem;
+  border: 1px solid #cbd5e1;
+  padding: 4px 8px;
+  vertical-align: top;
+}
+
+.email-editor th {
+  background: #f8fafc;
+  font-weight: 600;
+}
+
+.email-editor .tableWrapper {
+  overflow-x: auto;
+}
+
+.email-editor .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(99 102 241 / 0.12);
+  pointer-events: none;
+}
+
+.email-editor .column-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -2px;
+  z-index: 3;
+  width: 4px;
+  background: #6366f1;
+  pointer-events: none;
+}
+
+.email-editor.resize-cursor {
+  cursor: col-resize;
+}
+
+.email-editor .ProseMirror-gapcursor::after {
+  border-top-color: #4f46e5;
+}
+
+table[data-col-resizing="1"] thead th {
+  user-select: none;
+}
+
+/*
+ * Quadro de avisos: altura fixa, com a lista rolando por dentro. O cabeçalho fica
+ * parado e a barra de rolagem aparece quando os avisos passam da área visível.
+ */
+.notice-board-list {
+  height: 10.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/*
+ * Contorno do quadro de avisos pela quantidade de avisos: verde fixo sem avisos,
+ * amarelo piscando com 1 ou 2 e vermelho piscando com 3 ou mais.
+ */
+.notice-board {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.notice-board-ok {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.28);
+}
+
+.notice-board-attention {
+  animation: notice-blink-attention 1.6s ease-in-out infinite;
+}
+
+.notice-board-urgent {
+  animation: notice-blink-urgent 1s ease-in-out infinite;
+}
+
+@keyframes notice-blink-attention {
+  0%,
+  100% {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.5);
+  }
+  50% {
+    border-color: #fcd34d;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.12);
+  }
+}
+
+@keyframes notice-blink-urgent {
+  0%,
+  100% {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.55);
+  }
+  50% {
+    border-color: #fca5a5;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+  }
+}
+
+/*
+ * O piscar do contorno (amarelo com 1–2 avisos e vermelho com 3 ou mais) vale
+ * também para quem reduz movimento na tela: a animação só alterna a cor da borda
+ * e o brilho, sem deslocar conteúdo, e é justamente o que sinaliza a urgência do
+ * quadro. Diferente dos quadros do painel, aqui não há `animation: none`.
+ */
+
+/*
  * Os quadros do dashboard ocupam a mesma altura no desktop; o conteúdo mais longo
- * rola dentro do próprio quadro, sem deixar cartões de tamanhos diferentes.
+ * rola dentro do próprio quadro, sem deixar cartões de tamanhos diferentes. A
+ * altura acompanha a tela: em telas baixas o quadro diminui (30% da altura da
+ * janela, no máximo 24rem e no mínimo 12rem) em vez de estourar a área visível.
  */
 .dashboard-card {
   height: 24rem;
+  height: clamp(12rem, 30dvh, 24rem);
+  min-height: 0;
 }

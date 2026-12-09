@@ -172,7 +172,7 @@ export function ScreenRecorder({ inputId }: { inputId: string }) {
           </button>
         ) : (
           <button type="button" onClick={start} className={`${buttonSecondary} px-3 py-1.5 text-xs`}>
-            <Icon name="relatorio" className="h-3.5 w-3.5" />
+            <Icon name="video" className="h-3.5 w-3.5" />
             Gravar tela
           </button>
         )}

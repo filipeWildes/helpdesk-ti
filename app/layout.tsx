@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "HelpDesk TI · Gestão de suporte",
+  title: "DBS - Helpdesk",
   description:
     "Sistema de gestão de suporte de TI: chamados, filas, prioridades, SLA e histórico de atendimento.",
 };

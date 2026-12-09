@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { updateProfilePhotoAction } from "@/lib/actions";
+import { updateProfilePhotoAction } from "@/lib/controllers/users";
 import { ConfirmAction } from "./confirm-action";
+import { ModalCancel } from "./modal-form";
 import { EntityPhoto } from "./images";
 import { Icon } from "./icons";
 import { buttonPrimary, buttonSecondary } from "./ui";
+import { useBodyScrollLock } from "./use-body-scroll-lock";
 
 const PREVIEW = 240;
 const OUTPUT = 512;
@@ -94,13 +96,10 @@ export function ProfilePhoto({
       if (event.key === "Escape") setOpen(false);
     };
     document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -201,13 +200,9 @@ export function ProfilePhoto({
     <>
       <div className="flex items-center gap-3">
         <EntityPhoto path={currentPath} alt={name} rounded size="lg" toggleable={false} />
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className={buttonSecondary}
-        >
+        <button type="button" onClick={() => setOpen(true)} className={buttonSecondary}>
           <Icon name="editar" className="h-4 w-4" />
-          Trocar foto
+          {currentPath ? "Trocar foto" : "Enviar foto"}
         </button>
         {currentPath ? (
           <ConfirmAction
@@ -227,16 +222,13 @@ export function ProfilePhoto({
       {open ? (
         <div
           role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) close();
-          }}
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm"
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Trocar foto do perfil"
-            className="modal-panel my-6 flex max-h-[calc(100dvh-3rem)] w-full max-w-lg flex-col rounded-xl border border-slate-200 bg-white shadow-2xl"
+            className="modal-panel my-auto flex max-h-[calc(100dvh-4rem)] w-full max-w-md flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
           >
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
               <div>
@@ -249,13 +241,14 @@ export function ProfilePhoto({
                 type="button"
                 onClick={close}
                 aria-label="Fechar"
+                title="Fechar"
                 className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
               >
                 <Icon name="fechar" className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+            <div className="modal-scroll min-h-0 flex-1 px-6 py-5">
               <form ref={formRef} action={updateProfilePhotoAction} className="space-y-4">
                 <div>
                   <label
@@ -271,7 +264,7 @@ export function ProfilePhoto({
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/gif"
                     onChange={(event) => chooseFile(event.target.files?.[0])}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-indigo-50 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100 hover:file:text-indigo-800"
                   />
                   <p className="mt-1 text-xs text-slate-500">
                     JPG, PNG, WebP ou GIF, até 25 MB. A imagem é salva quadrada.
@@ -357,9 +350,7 @@ export function ProfilePhoto({
                 ) : null}
 
                 <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
-                  <button type="button" onClick={close} className={buttonSecondary}>
-                    Cancelar
-                  </button>
+                  <ModalCancel onClose={close} />
                   <button
                     type="button"
                     onClick={save}

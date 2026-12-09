@@ -33,7 +33,7 @@ export function resolutionSla(ticket: TicketRow, now = Date.now()): SlaState {
 }
 
 export function isOpen(ticket: TicketRow): boolean {
-  return ticket.status !== "resolvido" && ticket.status !== "fechado";
+  return ticket.status !== "resolvido" && ticket.status !== "excluido";
 }
 
 export function slaBreached(ticket: TicketRow, now = Date.now()): boolean {

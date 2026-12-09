@@ -6,33 +6,49 @@ import {
 import { Card, buttonPrimary, inputClass, labelClass } from "./ui";
 import { PhotoField } from "./photo-field";
 import { EntityPhoto } from "./images";
+import { BrandLogo } from "./brand-logo";
 import { Icon } from "./icons";
-import { ModalForm } from "./modal-form";
+import { ModalCancel, ModalForm } from "./modal-form";
 import { ConfirmAction } from "./confirm-action";
 import {
+  EQUIPMENT_STATUSES,
   PRINTER_KINDS,
+  equipmentStatusLabel,
   formatDateTime,
   printerKindLabel,
+  type BranchRow,
   type FormFieldRow,
   type PrinterRow,
 } from "@/lib/types";
+
+const STATUS_STYLES: Record<string, string> = {
+  em_uso: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  livre: "bg-sky-50 text-sky-700 ring-sky-200",
+  manutencao: "bg-amber-50 text-amber-700 ring-amber-200",
+  defeito: "bg-rose-50 text-rose-700 ring-rose-200",
+  descartado: "bg-slate-100 text-slate-500 ring-slate-200",
+};
 
 const ERROR_MESSAGES: Record<string, string> = {
   dados: "Informe o nome da impressora com pelo menos 2 caracteres e um tipo válido.",
   campos: "Preencha os campos obrigatórios do formulário de impressoras.",
   duplicado: "Já existe uma impressora com esse nome.",
   em_uso:
-    "Esta impressora já está vinculada a chamados ou movimentações. Desmarque “Impressora ativa” em vez de excluir.",
+    "Esta impressora já está vinculada a chamados ou movimentações. Altere a situação para “Descartado” em vez de excluir.",
+  permissao:
+    "Esta impressora pertence a uma filial que não está sob sua responsabilidade.",
 };
 
 function PrinterFields({
   printer,
   fields,
   values,
+  branches,
 }: {
   printer?: PrinterRow;
   fields: FormFieldRow[];
   values: Record<number, string>;
+  branches: BranchRow[];
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -42,12 +58,53 @@ function PrinterFields({
         alt={printer?.name ?? "Foto da impressora"}
         label="Foto da impressora"
       />
+      <div>
+        <label className={labelClass} htmlFor={`printer-branch-${printer?.id ?? "nova"}`}>
+          Filial
+        </label>
+        <select
+          id={`printer-branch-${printer?.id ?? "nova"}`}
+          name="branch_id"
+          defaultValue={printer?.branch_id ? String(printer.branch_id) : ""}
+          className={inputClass}
+        >
+          <option value="">Não informada</option>
+          {branches.map((branch) => (
+            <option key={branch.id} value={branch.id}>
+              {branch.city_name} · {branch.name}
+            </option>
+          ))}
+        </select>
+      </div>
       {fields
         .filter((field) => field.visible === 1)
         .map((field) => {
           const id = `printer-field-${field.id}${printer ? `-${printer.id}` : "-novo"}`;
           const required = field.required === 1;
           const custom = values[field.id] ?? "";
+
+          // Situação da impressora: as mesmas categorias dos demais equipamentos.
+          if (field.field_key === "active") {
+            return (
+              <div key={field.id}>
+                <label className={labelClass} htmlFor={id}>
+                  Situação
+                </label>
+                <select
+                  id={id}
+                  name="status"
+                  defaultValue={printer?.status ?? "em_uso"}
+                  className={inputClass}
+                >
+                  {EQUIPMENT_STATUSES.map((status) => (
+                    <option key={status.value} value={status.value}>
+                      {status.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            );
+          }
 
           return (
             <div key={field.id} className={field.width === "full" ? "sm:col-span-2" : ""}>
@@ -69,16 +126,6 @@ function PrinterFields({
                     </option>
                   ))}
                 </select>
-              ) : field.field_key === "active" ? (
-                <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700">
-                  <input
-                    type="checkbox"
-                    name="active"
-                    defaultChecked={printer ? printer.active === 1 : true}
-                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                  />
-                  Impressora ativa
-                </label>
               ) : field.field_key === "notes" ? (
                 <textarea
                   id={id}
@@ -155,16 +202,19 @@ export function PrinterForm({
   printer,
   fields,
   values,
+  branches,
 }: {
   printer?: PrinterRow;
   fields: FormFieldRow[];
   values: Record<number, string>;
+  branches: BranchRow[];
 }) {
   return (
     <form action={printer ? updatePrinterAction : createPrinterAction} className="space-y-3">
       {printer ? <input type="hidden" name="printer_id" value={printer.id} /> : null}
-      <PrinterFields printer={printer} fields={fields} values={values} />
-      <div className="flex justify-end pt-1">
+      <PrinterFields printer={printer} fields={fields} values={values} branches={branches} />
+      <div className="flex justify-end gap-2 pt-1">
+        <ModalCancel />
         <button type="submit" className={buttonPrimary}>
           <Icon name="check" className="h-4 w-4" />
           {printer ? "Salvar alterações" : "Cadastrar impressora"}
@@ -179,6 +229,7 @@ export function PrintersPanel({
   printers,
   fields,
   values,
+  branches,
   editingId,
   error,
   ok,
@@ -186,6 +237,7 @@ export function PrintersPanel({
   printers: PrinterRow[];
   fields: FormFieldRow[];
   values: Record<number, Record<number, string>>;
+  branches: BranchRow[];
   editingId: number | null;
   error: string | null;
   ok: string | null;
@@ -206,80 +258,111 @@ export function PrintersPanel({
       ) : null}
 
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="border-b border-slate-200 px-5 py-3">
-          <h2 className="font-semibold text-slate-900">Parque de impressoras</h2>
-          <p className="text-xs text-slate-500">
-            {printers.filter((printer) => printer.active === 1).length} ativas de{" "}
-            {printers.length} cadastradas.
-          </p>
-        </div>
         {printers.length ? (
           <div className="table-scroll table-fill overflow-x-auto">
-            <table data-columns-table className="min-w-full divide-y divide-slate-200 text-sm">
+            <table
+              data-columns-table
+              className="min-w-full divide-y divide-slate-200/70 text-sm [&_td]:border-r [&_td]:border-slate-100 [&_td:last-child]:border-r-0 [&_th]:border-r [&_th]:border-slate-100 [&_th:last-child]:border-r-0"
+            >
               <thead>
                 <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <th data-column="numero" data-sort="none" className="w-16 px-3 py-3 text-center">Nº</th>
+                  <th data-column="imagem" data-sort="none" className="px-3 py-3">Imagem</th>
                   <th data-column="impressora" className="px-5 py-3">Impressora</th>
+                  <th data-column="marca" data-sort="none" className="w-24 px-3 py-3 text-center">
+                    Marca
+                  </th>
+                  <th data-column="modelo" className="px-3 py-3">Modelo</th>
+                  <th data-column="patrimonio" className="px-3 py-3">Patrimônio</th>
                   <th data-column="tipo" className="px-3 py-3">Tipo</th>
                   <th data-column="local" className="px-3 py-3">Local</th>
+                  <th data-column="filial" className="px-3 py-3">Filial</th>
+                  <th data-column="observacao" className="px-3 py-3">Observação</th>
                   <th data-column="consumos" className="px-3 py-3">Consumos</th>
+                  <th data-column="ultima" className="px-3 py-3">Última movimentação</th>
                   <th data-column="situacao" className="px-3 py-3">Situação</th>
                   <th data-column="acoes" className="px-5 py-3">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {printers.map((printer) => (
-                  <tr key={printer.id} className="align-top hover:bg-slate-50">
+                  <tr
+                    key={printer.id}
+                    data-edit-row
+                    className="cursor-pointer align-middle hover:bg-slate-50"
+                  >
+                    <td
+                      data-column="numero"
+                      data-row-number
+                      className="px-3 py-3 text-center text-xs text-slate-500 tabular-nums"
+                    />
+                    <td data-column="imagem" className="px-3 py-3">
+                      <EntityPhoto path={printer.photo_path} alt={printer.name} size="md" />
+                    </td>
                     <td data-column="impressora" className="px-5 py-3">
-                      <div className="flex items-start gap-3">
-                        <EntityPhoto path={printer.photo_path} alt={printer.name} size="md" />
-                        <div className="min-w-0">
-                      <p className="font-medium text-slate-800">{printer.name}</p>
-                      <p className="text-xs text-slate-500">
-                        {[printer.brand, printer.model].filter(Boolean).join(" ") || "—"}
-                        {printer.asset_tag ? ` · Patrimônio ${printer.asset_tag}` : ""}
-                      </p>
-                      {printer.notes ? (
-                        <p className="text-[11px] text-slate-400">{printer.notes}</p>
-                      ) : null}
-                        </div>
-                      </div>
+                      <p className="min-w-0 truncate font-medium text-slate-800">{printer.name}</p>
+                    </td>
+                    <td data-column="marca" className="px-[4.5px] py-3 text-center text-slate-600">
+                      <BrandLogo brand={printer.brand} />
+                    </td>
+                    <td data-column="modelo" className="px-3 py-3 text-slate-600">
+                      {printer.model || "—"}
+                    </td>
+                    <td data-column="patrimonio" className="px-3 py-3 font-mono text-xs text-slate-600">
+                      {printer.asset_tag || "—"}
                     </td>
                     <td data-column="tipo" className="px-3 py-3 text-slate-600">
                       {printerKindLabel(printer.kind)}
                     </td>
                     <td data-column="local" className="px-3 py-3 text-slate-600">{printer.location || "—"}</td>
-                    <td data-column="consumos" className="px-3 py-3 text-slate-600">
-                      {printer.movements_count}
-                      <span className="block text-[11px] text-slate-400">
-                        {printer.last_movement_at
-                          ? `último em ${formatDateTime(printer.last_movement_at)}`
-                          : "sem movimentações"}
+                    <td data-column="filial" className="px-3 py-3 text-slate-600">{printer.branch_name ?? "—"}</td>
+                    <td data-column="observacao" className="max-w-[16rem] px-3 py-3 text-xs text-slate-600">
+                      {printer.notes ? (
+                        <span className="block truncate" title={printer.notes}>
+                          {printer.notes}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td data-column="consumos" className="px-3 py-3 text-center">
+                      <span className="inline-flex h-8 w-20 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+                        {printer.movements_count}
                       </span>
                     </td>
-                    <td data-column="situacao" className="px-3 py-3">
+                    <td data-column="ultima" className="whitespace-nowrap px-3 py-3 text-xs text-slate-500">
+                      {printer.last_movement_at ? (
+                        formatDateTime(printer.last_movement_at)
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td data-column="situacao" className="px-3 py-3 text-center">
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                          printer.active
-                            ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                            : "bg-slate-100 text-slate-600 ring-slate-200"
+                        className={`inline-flex h-7 w-24 items-center justify-center whitespace-nowrap rounded-lg text-xs font-semibold ring-1 ring-inset ${
+                          STATUS_STYLES[printer.status] ?? STATUS_STYLES.descartado
                         }`}
                       >
-                        {printer.active ? "Ativa" : "Inativa"}
+                        {equipmentStatusLabel(printer.status)}
                       </span>
                     </td>
                     <td data-column="acoes" className="px-5 py-3">
-                      <div className="flex flex-col items-start gap-2">
+                      <div className="flex flex-row flex-nowrap items-center gap-1.5">
                         <ModalForm
                           label="Editar"
                           title="Editar impressora"
                           description={printer.name}
                           icon="editar"
                           variant="link"
+                          iconOnly
+                          triggerAttrs={{ "data-edit-trigger": "" }}
+                          triggerClassName="grid h-8 w-8 place-items-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 shadow-sm transition hover:border-sky-300 hover:bg-sky-100"
                         >
                           <PrinterForm
                             printer={printer}
                             fields={fields}
                             values={values[printer.id] ?? {}}
+                            branches={branches}
                           />
                         </ModalForm>
                         <ConfirmAction
@@ -287,7 +370,9 @@ export function PrintersPanel({
                           fields={{ printer_id: printer.id }}
                           title="Excluir impressora"
                           description={printer.name}
-                          warning="Impressoras vinculadas a chamados ou movimentações não podem ser excluídas. Nesse caso, desative a impressora."
+                          warning="Impressoras vinculadas a chamados ou movimentações não podem ser excluídas. Nesse caso, mude a situação para “Descartado”."
+                          iconOnly
+                          triggerClassName="grid h-8 w-8 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 shadow-sm transition hover:border-rose-300 hover:bg-rose-100"
                         />
                       </div>
                     </td>
@@ -300,8 +385,7 @@ export function PrintersPanel({
           <div className="px-6 py-12 text-center">
             <p className="text-sm font-semibold text-slate-700">Nenhuma impressora cadastrada</p>
             <p className="mt-1 text-sm text-slate-500">
-              Use o botão <span className="font-medium">Nova impressora</span> para cadastrar a
-              primeira.
+              Use o botão <span className="font-medium">+ Novo</span> para cadastrar a primeira.
             </p>
           </div>
         )}
@@ -315,7 +399,12 @@ export function PrintersPanel({
           defaultOpen
           hideTrigger
         >
-          <PrinterForm printer={editing} fields={fields} values={values[editing.id] ?? {}} />
+          <PrinterForm
+            printer={editing}
+            fields={fields}
+            values={values[editing.id] ?? {}}
+            branches={branches}
+          />
         </ModalForm>
       ) : null}
     </>

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
+import { clearActivityLogAction } from "@/lib/actions";
+import { ConfirmAction } from "@/components/confirm-action";
 import {
   ACTIVITY_KINDS,
   listActivityActions,
@@ -40,7 +42,7 @@ export default async function ActivityLogPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireAdmin();
+  const user = await requireAdmin();
   const params = await searchParams;
   const text = (key: string) => (typeof params[key] === "string" ? params[key] : "");
   const kind = text("tipo");
@@ -89,30 +91,73 @@ export default async function ActivityLogPage({
       ticketId,
   );
   const activeCount = [kind, action, priority, from, to, teamParam, actorId, userId, equipmentId, ticketId].filter(Boolean).length;
+  // O CSV sai com os mesmos filtros aplicados na tela.
+  const exportParams = new URLSearchParams();
+  for (const key of ["q", "tipo", "acao", "autor", "usuario", "equipamento", "fila", "prioridade", "chamado", "de", "ate"]) {
+    const value = text(key);
+    if (value) exportParams.set(key, value);
+  }
 
   return (
     <div className="list-shell flex min-h-0 flex-col">
       <PageHeader
         title="Log geral do sistema"
         subtitle="Histórico de chamados, mensagens, equipamentos, estoque, usuários e demais alterações."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`/admin/logs/exportar${exportParams.size ? `?${exportParams.toString()}` : ""}`}
+              download
+              className={buttonSecondary}
+            >
+              <Icon name="relatorio" className="h-4 w-4" />
+              Exportar log
+            </a>
+            {user.is_primary === 1 ? (
+            <ConfirmAction
+              action={clearActivityLogAction}
+              fields={{}}
+              label="Limpar log"
+              title="Limpar log geral"
+              description="Remove todos os eventos registrados no log do sistema."
+              confirmLabel="Limpar log"
+              warning="Todos os eventos do log geral serão apagados e esta ação não pode ser desfeita. Apenas o registro desta limpeza permanece no histórico."
+              icon="excluir"
+              variant="secondary"
+              triggerClass="inline-flex items-center gap-2 border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 shadow-sm transition hover:border-rose-300 hover:bg-rose-100"
+            />
+            ) : null}
+          </div>
+        }
       />
+
+      {params.erro === "permissao" ? (
+        <div className="alert-inline alert-inline-error">
+          Apenas o administrador primário pode limpar o log.
+        </div>
+      ) : null}
+      {params.ok === "limpo" ? (
+        <div className="alert-inline alert-inline-success">
+          Log limpo. Apenas o registro desta limpeza permanece no histórico.
+        </div>
+      ) : null}
 
       <ListToolbar
         q={text("q")}
         placeholder="Buscar por resumo, pessoa, equipamento ou fila…"
         activeCount={activeCount}
         clearHref="/admin/logs"
-        showImageToggle={false}
         right={
           <ColumnPicker
             columns={[
               { key: "quando", label: "Quando" },
-              { key: "tipo", label: "Tipo / ação" },
+              { key: "tipo", label: "Tipo" },
+              { key: "acao", label: "Ação" },
               { key: "evento", label: "Evento" },
+              { key: "detalhe", label: "Detalhe" },
               { key: "quem", label: "Quem" },
               { key: "contexto", label: "Contexto" },
             ]}
-            storageKey="logs"
           />
         }
       >
@@ -255,19 +300,30 @@ export default async function ActivityLogPage({
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {logs.length ? (
           <div className="table-scroll table-fill overflow-x-auto">
-            <table data-columns-table className="min-w-full divide-y divide-slate-200 text-sm">
+            <table
+              data-columns-table
+              className="min-w-full divide-y divide-slate-200/70 text-sm [&_td]:border-r [&_td]:border-slate-100 [&_td:last-child]:border-r-0 [&_th]:border-r [&_th]:border-slate-100 [&_th:last-child]:border-r-0"
+            >
               <thead>
                 <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <th data-column="numero" data-sort="none" className="w-16 px-3 py-3 text-center">Nº</th>
                   <th data-column="quando" className="px-5 py-3">Quando</th>
-                  <th data-column="tipo" className="px-3 py-3">Tipo / ação</th>
+                  <th data-column="tipo" className="px-3 py-3">Tipo</th>
+                  <th data-column="acao" className="px-3 py-3">Ação</th>
                   <th data-column="evento" className="px-3 py-3">Evento</th>
+                  <th data-column="detalhe" className="px-3 py-3">Detalhe</th>
                   <th data-column="quem" className="px-3 py-3">Quem</th>
                   <th data-column="contexto" className="px-5 py-3">Contexto</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {logs.map((log) => (
-                  <tr key={log.id} className="align-top hover:bg-slate-50">
+                  <tr key={log.id} className="align-middle hover:bg-slate-50">
+                    <td
+                      data-column="numero"
+                      data-row-number
+                      className="px-3 py-3 text-center text-xs text-slate-500 tabular-nums"
+                    />
                     <td data-column="quando" className="whitespace-nowrap px-5 py-3 text-xs text-slate-500">
                       {formatDateTime(log.created_at)}
                     </td>
@@ -279,15 +335,23 @@ export default async function ActivityLogPage({
                       >
                         {kindLabel(log.kind)}
                       </span>
-                      <p className="mt-1 text-xs font-medium text-slate-600">{log.action}</p>
                     </td>
-                    <td data-column="evento" className="max-w-md px-3 py-3">
-                      <p className="font-medium text-slate-800">{log.summary}</p>
+                    <td data-column="acao" className="px-3 py-3 text-xs font-medium text-slate-600">
+                      {log.action}
+                    </td>
+                    <td data-column="evento" className="max-w-[18rem] px-3 py-3">
+                      <p className="truncate font-medium text-slate-800" title={log.summary}>
+                        {log.summary}
+                      </p>
+                    </td>
+                    <td data-column="detalhe" className="max-w-[22rem] px-3 py-3 text-xs text-slate-500">
                       {log.detail ? (
-                        <p className="mt-0.5 whitespace-pre-wrap text-xs text-slate-500">
+                        <span className="block truncate" title={log.detail}>
                           {log.detail}
-                        </p>
-                      ) : null}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
                     <td data-column="quem" className="px-3 py-3 text-slate-600">{log.actor_name || "Sistema"}</td>
                     <td data-column="contexto" className="px-5 py-3 text-xs text-slate-500">

@@ -1,6 +1,6 @@
 import type { DashboardWidgetPref, Role } from "./types";
 
-export type DashboardScope = "principal" | "chamados" | "equipamentos" | "insumos";
+export type DashboardScope = "principal" | "chamados" | "equipamentos" | "insumos" | "informatica";
 export type DashboardSection = "dashboard" | "summary" | "alerts";
 
 export const DASHBOARD_SCOPES: DashboardScope[] = [
@@ -8,6 +8,7 @@ export const DASHBOARD_SCOPES: DashboardScope[] = [
   "chamados",
   "equipamentos",
   "insumos",
+  "informatica",
 ];
 
 export interface DashboardWidget {
@@ -93,7 +94,7 @@ const SUMMARY_WIDGETS: Record<string, DashboardWidget> = {
   summarySupplies: {
     key: "summarySupplies",
     title: "Insumos cadastrados",
-    hint: "Total de itens no estoque de impressão",
+    hint: "Total de itens no estoque",
   },
   summarySuppliesLow: {
     key: "summarySuppliesLow",
@@ -225,6 +226,37 @@ const SUPPLY_ORDER = [
   "supplyBalance",
 ];
 
+// Insumos de informática usam os mesmos quadros, sem o consumo por impressora.
+const INFO_SUPPLY_ORDER = ["supplyStock", "supplyCategory", "supplyMonthly", "supplyBalance"];
+
+/** Títulos próprios da informática para os quadros compartilhados. */
+const INFO_WIDGET_TITLES: Record<string, { title: string; hint: string }> = {
+  supplyStock: {
+    title: "Insumos de informática",
+    hint: "Estoque, consumo e itens para repor",
+  },
+  supplyCategory: {
+    title: "Saídas por categoria",
+    hint: "Consumo dos insumos de informática nos últimos 30 dias",
+  },
+  supplyMonthly: {
+    title: "Movimentações por mês",
+    hint: "Entradas e saídas do estoque de informática",
+  },
+  supplyBalance: {
+    title: "Saldo por insumo",
+    hint: "Posição atual do estoque de informática",
+  },
+};
+
+function withSupplyScopeTitles(
+  widgets: DashboardWidget[],
+  scope: DashboardScope,
+): DashboardWidget[] {
+  if (scope !== "informatica") return widgets;
+  return widgets.map((widget) => ({ ...widget, ...(INFO_WIDGET_TITLES[widget.key] ?? {}) }));
+}
+
 const PRINCIPAL_SUMMARY_ADMIN = [
   "summaryOpen",
   "summaryUnassigned",
@@ -271,7 +303,7 @@ export function dashboardAlertWidgets(
 ): DashboardWidget[] {
   if (role === "solicitante" || scope === "chamados") return [];
   if (scope === "equipamentos") return [ALERT_WIDGETS["equipment-attention"]];
-  if (scope === "insumos") return [ALERT_WIDGETS["low-stock"]];
+  if (scope === "insumos" || scope === "informatica") return [ALERT_WIDGETS["low-stock"]];
   return [
     ALERT_WIDGETS["unread-tickets"],
     ALERT_WIDGETS["equipment-attention"],
@@ -286,7 +318,7 @@ export function dashboardSummaryWidgets(
 ): DashboardWidget[] {
   let order: string[];
   if (scope === "equipamentos") order = EQUIPMENT_SUMMARY;
-  else if (scope === "insumos") order = SUPPLY_SUMMARY;
+  else if (scope === "insumos" || scope === "informatica") order = SUPPLY_SUMMARY;
   else if (scope === "chamados") {
     order = role === "admin" ? CHAMADOS_SUMMARY_ADMIN : CHAMADOS_SUMMARY_AGENTE;
   } else if (role === "admin") order = PRINCIPAL_SUMMARY_ADMIN;
@@ -302,6 +334,12 @@ export function dashboardWidgets(
 ): DashboardWidget[] {
   if (scope === "equipamentos") return EQUIPMENT_ORDER.map((key) => WIDGETS[key]);
   if (scope === "insumos") return SUPPLY_ORDER.map((key) => WIDGETS[key]);
+  if (scope === "informatica") {
+    return withSupplyScopeTitles(
+      INFO_SUPPLY_ORDER.map((key) => WIDGETS[key]),
+      scope,
+    );
+  }
   const order =
     role === "admin" ? ADMIN_ORDER : role === "solicitante" ? SOLICITANTE_ORDER : AGENTE_ORDER;
   const scoped = scope === "chamados" ? order.filter((key) => TICKET_KEYS.has(key)) : order;
@@ -339,8 +377,14 @@ export function resolveDashboardLayout(
   return layout;
 }
 
-export function dashboardWidget(key: string): DashboardWidget | undefined {
-  return WIDGETS[key];
+export function dashboardWidget(
+  key: string,
+  scope: DashboardScope = "principal",
+): DashboardWidget | undefined {
+  const widget = WIDGETS[key];
+  if (!widget) return undefined;
+  const override = scope === "informatica" ? INFO_WIDGET_TITLES[key] : undefined;
+  return override ? { ...widget, ...override } : widget;
 }
 
 export function dashboardSummaryWidget(key: string): DashboardWidget | undefined {

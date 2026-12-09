@@ -344,13 +344,13 @@ const ticketsSeed = [
   ["Instalação do Power BI Desktop", "Preciso do Power BI Desktop para montar os relatórios de vendas.", "Solicitação de Software", "thiago.mendes", "marcelo.pires", "Sistemas", "aguardando", "media", 6, "PAT-2026-0017"],
   ["Telefone IP da diretoria sem tom", "O ramal da diretoria não tem tom de discagem. O cabo já foi testado.", "Telefonia", "juliana.castro", "patricia.souza", "Infraestrutura", "em_andamento", "alta", 2, null],
   ["Troca de HD por SSD no computador antigo", "O computador da recepção está muito lento para abrir o sistema. Solicito avaliação e troca por SSD.", "Hardware", "fernanda.lima", "patricia.souza", "Infraestrutura", "aberto", "media", 3, "PAT-2026-0014"],
-  ["Senha do sistema de ponto expirada", "Não consigo acessar o sistema de ponto após a troca de senha. Preciso de redefinição.", "Acessos e Permissões", "camila.ferreira", "lucas.martins", "Suporte Nível 1", "fechado", "baixa", 10, null],
-  ["Dúvida sobre abertura de chamado no portal", "Como anexo um print ao chamado? Estou com dificuldade para enviar o arquivo.", "Helpdesk", "bruno.carvalho", "lucas.martins", "Suporte Nível 1", "fechado", "baixa", 12, null],
+  ["Senha do sistema de ponto expirada", "Não consigo acessar o sistema de ponto após a troca de senha. Preciso de redefinição.", "Acessos e Permissões", "camila.ferreira", "lucas.martins", "Suporte Nível 1", "excluido", "baixa", 10, null],
+  ["Dúvida sobre abertura de chamado no portal", "Como anexo um print ao chamado? Estou com dificuldade para enviar o arquivo.", "Helpdesk", "bruno.carvalho", "lucas.martins", "Suporte Nível 1", "excluido", "baixa", 12, null],
   ["Solicitação de acesso à pasta de Logística", "Preciso de acesso à pasta compartilhada de romaneios no servidor de arquivos.", "Acessos e Permissões", "thiago.mendes", "marcelo.pires", "Sistemas", "resolvido", "media", 8, null],
   ["Sistema de estoque lento no fim do dia", "O DBS Core fica muito lento entre 17h e 18h, principalmente na baixa de estoque.", "DBS Core", "bruno.carvalho", "marcelo.pires", "Sistemas", "em_andamento", "alta", 4, null],
   ["Substituição de toner na impressora do Financeiro", "A impressora HP está com aviso de toner baixo. Solicito a substituição.", "Impressoras", "mariana.alves", "patricia.souza", "Infraestrutura", "resolvido", "baixa", 9, "PAT-2026-0031"],
   ["Configuração de novo iPhone", "Recebi o iPhone 13 e preciso configurar e-mail, Teams e acesso ao Wi-Fi corporativo.", "Telefonia", "juliana.castro", "lucas.martins", "Suporte Nível 1", "resolvido", "media", 11, "PAT-2026-0021"],
-  ["Suspeita de phishing em mensagem", "Recebi um e-mail pedindo atualização de senha com um link suspeito. Encaminhei para análise.", "E-mail", "fernanda.lima", "marcelo.pires", "Sistemas", "fechado", "critica", 14, null],
+  ["Suspeita de phishing em mensagem", "Recebi um e-mail pedindo atualização de senha com um link suspeito. Encaminhei para análise.", "E-mail", "fernanda.lima", "marcelo.pires", "Sistemas", "excluido", "critica", 14, null],
   ["Nobreak do rack apitando", "O nobreak APC está apitando de forma contínua e o painel indica bateria substituída.", "CFTV", "lucas.martins", "patricia.souza", "Infraestrutura", "aberto", "critica", 0, "PAT-2026-0043"],
   ["Ajuste no relatório de chamados", "O relatório de chamados precisa incluir a categoria e o patrimônio do equipamento.", "Outros", "eduardo.ramos", "marcelo.pires", "Sistemas", "aguardando", "baixa", 5, null],
 ] as const;
@@ -366,10 +366,10 @@ for (const [index, ticket] of ticketsSeed.entries()) {
   const firstResponse =
     status === "aberto" ? null : iso(new Date(created.getTime() + (1 + (index % 3)) * 3600_000));
   const resolved =
-    status === "resolvido" || status === "fechado"
+    status === "resolvido" || status === "excluido"
       ? iso(new Date(created.getTime() + (8 + (index % 4)) * 3600_000))
       : null;
-  const closed = status === "fechado" ? iso(new Date(created.getTime() + 30 * 3600_000)) : null;
+  const closed = status === "excluido" ? iso(new Date(created.getTime() + 30 * 3600_000)) : null;
   const dueResponse = team ? iso(new Date(created.getTime() + 4 * 3600_000)) : null;
   const dueResolution = team ? iso(new Date(created.getTime() + 48 * 3600_000)) : null;
   const updated = resolved ?? firstResponse ?? iso(created);

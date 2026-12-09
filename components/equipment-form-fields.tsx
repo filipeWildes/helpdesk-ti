@@ -1,7 +1,10 @@
 import {
   EQUIPMENT_STATUSES,
   EQUIPMENT_TYPES,
+  MONITOR_EQUIPMENT_TYPES,
+  NETWORK_EQUIPMENT_TYPES,
   OTHER_EQUIPMENT_TYPES,
+  type BranchRow,
   type EquipmentCategory,
   type EquipmentRow,
   type FormFieldRow,
@@ -10,16 +13,19 @@ import {
 } from "@/lib/types";
 import { inputClass, labelClass } from "./ui";
 import { PhotoField } from "./photo-field";
+import { UserPicker } from "./user-picker";
 
 const COMPUTER_TYPES = EQUIPMENT_TYPES.filter(
   (type) => type.value === "notebook" || type.value === "desktop",
 );
-const STORAGE_TYPES = ["SSD", "HDD", "eMMC", "NVMe", "Outro"];
+const STORAGE_TYPES = ["SSD", "HDD", "NVMe"];
 const ASSIGNMENT_KEYS = new Set(["user_id", "sector_id"]);
 
 const sectionTitles: Record<EquipmentCategory, string> = {
   computador: "Dados do computador",
   smartphone: "Dados do smartphone/tablet",
+  monitor: "Dados da TV/monitor",
+  rede: "Dados de rede",
   outro: "Dados do item",
 };
 
@@ -64,6 +70,7 @@ export function EquipmentFormFields({
   values,
   users,
   sectors,
+  branches,
 }: {
   category: EquipmentCategory;
   fields: FormFieldRow[];
@@ -71,12 +78,15 @@ export function EquipmentFormFields({
   values: Record<number, string>;
   users: UserRow[];
   sectors: SectorRow[];
+  branches: BranchRow[];
 }) {
+  // Categorias com tipo único (smartphone, TV/monitor e rede) não pedem o tipo no formulário.
   const hiddenForCategory = new Set<string>();
   if (category === "smartphone") {
     hiddenForCategory.add("type");
     hiddenForCategory.add("location");
   }
+  if (category === "monitor" || category === "rede") hiddenForCategory.add("type");
 
   const visibleFields = fields.filter(
     (field) => field.visible === 1 && !hiddenForCategory.has(field.field_key),
@@ -90,11 +100,23 @@ export function EquipmentFormFields({
   const typeOptions =
     category === "computador"
       ? COMPUTER_TYPES
-      : category === "outro"
-        ? OTHER_EQUIPMENT_TYPES
-        : EQUIPMENT_TYPES;
+      : category === "monitor"
+        ? MONITOR_EQUIPMENT_TYPES
+        : category === "rede"
+          ? NETWORK_EQUIPMENT_TYPES
+          : category === "outro"
+            ? OTHER_EQUIPMENT_TYPES
+            : EQUIPMENT_TYPES;
   const defaultType =
-    category === "computador" ? "notebook" : category === "smartphone" ? "celular" : "componentes";
+    category === "computador"
+      ? "notebook"
+      : category === "smartphone"
+        ? "celular"
+        : category === "monitor"
+          ? "monitores"
+          : category === "rede"
+            ? "rede"
+            : "componentes";
 
   const renderField = (field: FormFieldRow) => {
     const id = `equipment-field-${field.id}`;
@@ -103,10 +125,12 @@ export function EquipmentFormFields({
 
     return (
       <div key={field.id} className={field.width === "full" ? "sm:col-span-2" : ""}>
-        <label className={labelClass} htmlFor={id}>
-          {field.label}
-          {required ? <span className="text-rose-600"> *</span> : null}
-        </label>
+        {field.field_key === "user_id" ? null : (
+          <label className={labelClass} htmlFor={id}>
+            {field.label}
+            {required ? <span className="text-rose-600"> *</span> : null}
+          </label>
+        )}
 
         {field.field_key === "type" ? (
           <select
@@ -135,20 +159,21 @@ export function EquipmentFormFields({
             ))}
           </select>
         ) : field.field_key === "user_id" ? (
-          <select
-            id={id}
+          <UserPicker
             name="user_id"
-            defaultValue={equipment?.user_id ? String(equipment.user_id) : ""}
-            className={inputClass}
-          >
-            <option value="">Sem responsável</option>
-            {users.map((user) => (
-              <option key={user.id} value={user.id}>
-                {user.name}
-                {user.sector_name ? ` · ${user.sector_name}` : ""}
-              </option>
-            ))}
-          </select>
+            fieldId={id}
+            label={field.label}
+            required={required}
+            options={users.map((user) => ({
+              id: user.id,
+              name: user.name,
+              login: user.login,
+              detail: user.sector_name,
+            }))}
+            defaultValue={equipment?.user_id ?? null}
+            allowClear
+            clearLabel="Sem responsável"
+          />
         ) : field.field_key === "sector_id" ? (
           <select
             id={id}
@@ -282,6 +307,10 @@ export function EquipmentFormFields({
                   className={inputClass}
                 >
                   <option value="">Selecione</option>
+                  {/* Valores antigos (ex.: eMMC) continuam visíveis até serem trocados. */}
+                  {equipment?.storage_type && !STORAGE_TYPES.includes(equipment.storage_type) ? (
+                    <option value={equipment.storage_type}>{equipment.storage_type}</option>
+                  ) : null}
                   {STORAGE_TYPES.map((storage) => (
                     <option key={storage} value={storage}>
                       {storage}
@@ -321,7 +350,7 @@ export function EquipmentFormFields({
         </div>
       </section>
 
-      {assignmentFields.length || notesField ? (
+      {assignmentFields.length || notesField || branches.length ? (
         <section>
           <div className="mb-3 border-b border-slate-200 pb-2">
             <h3 className="text-sm font-semibold text-slate-800">Responsável e setor</h3>
@@ -330,6 +359,27 @@ export function EquipmentFormFields({
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                className={labelClass}
+                htmlFor={`equipment-branch-${equipment?.id ?? "novo"}`}
+              >
+                Filial
+              </label>
+              <select
+                id={`equipment-branch-${equipment?.id ?? "novo"}`}
+                name="branch_id"
+                defaultValue={equipment?.branch_id ? String(equipment.branch_id) : ""}
+                className={inputClass}
+              >
+                <option value="">Não informada</option>
+                {branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.city_name} · {branch.name}
+                  </option>
+                ))}
+              </select>
+            </div>
             {assignmentFields.map(renderField)}
             {notesField ? (
               <div className="sm:col-span-2">

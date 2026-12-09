@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
+import { branchScope } from "@/lib/branch-scope";
 import { getReport, optionName } from "@/lib/queries";
 import { formatDateTime } from "@/lib/types";
 
@@ -12,13 +13,15 @@ function cell(value: string | number | null | undefined): string {
 /** Exporta os chamados do período em CSV (separador ; e BOM para o Excel). */
 export async function GET(request: Request) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin") {
-    return new Response("Acesso restrito a administradores.", { status: 403 });
+  if (!user || (user.role !== "admin" && user.role !== "agente")) {
+    return new Response("Acesso restrito à equipe de TI.", { status: 403 });
   }
 
   const requested = Number(new URL(request.url).searchParams.get("dias") ?? 30);
   const days = [7, 30, 90, 365, 0].includes(requested) ? requested : 30;
-  const report = getReport(days);
+  // Técnico exporta apenas os chamados das filiais pelas quais responde.
+  const scope = branchScope(user);
+  const report = getReport(days, scope ? { branchIds: scope } : undefined);
 
   const header = [
     "Número",

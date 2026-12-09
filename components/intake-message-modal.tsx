@@ -1,0 +1,90 @@
+"use client";
+
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { Icon } from "./icons";
+import { useBodyScrollLock } from "./use-body-scroll-lock";
+
+/**
+ * Leitura da mensagem que a IA analisou: abrir pelo título na lista evita sair da
+ * caixa de entrada para conferir o conteúdo do e-mail.
+ */
+export function IntakeMessageModal({
+  subject,
+  sender,
+  receivedAt,
+  body,
+}: {
+  subject: string;
+  sender: string;
+  receivedAt: string;
+  body: string;
+}) {
+  const [open, setOpen] = useState(false);
+  useBodyScrollLock(open);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="block max-w-full truncate text-left font-medium text-slate-800 transition hover:text-indigo-700 hover:underline"
+        title={`Ler o e-mail: ${subject || "(sem assunto)"}`}
+      >
+        {subject || "(sem assunto)"}
+      </button>
+
+      {open && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              role="presentation"
+              className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm"
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Leitura do e-mail"
+                className="modal-panel my-auto flex max-h-[calc(100dvh-4rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
+              >
+                <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
+                  <div className="min-w-0">
+                    <h2 className="truncate text-lg font-semibold text-slate-900">
+                      {subject || "(sem assunto)"}
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      De: {sender || "remetente sem e-mail no cadastro"}
+                      {receivedAt ? ` · ${receivedAt}` : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    aria-label="Fechar"
+                    title="Fechar"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                  >
+                    <Icon name="fechar" className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="modal-scroll min-h-0 flex-1 whitespace-pre-wrap px-6 py-5 text-sm leading-relaxed text-slate-700">
+                  {body || "O conteúdo deste e-mail não foi guardado na análise."}
+                </div>
+
+                <div className="flex justify-end border-t border-slate-200 px-6 py-4">
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+                  >
+                    Fechar
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
+  );
+}

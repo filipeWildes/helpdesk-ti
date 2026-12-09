@@ -5,24 +5,25 @@ import {
 } from "@/lib/actions";
 import {
   equipmentFieldValues,
-  getEquipmentSummary,
+  listBranches,
   listEquipmentByCategory,
   listFormFields,
   listSectors,
   listUsers,
 } from "@/lib/queries";
+import { SectionPanel, equipmentSectionItems } from "@/components/section-panel";
 import { EquipmentFormFields } from "@/components/equipment-form-fields";
-import { ModalForm } from "@/components/modal-form";
+import { ModalCancel, ModalForm } from "@/components/modal-form";
 import { ConfirmAction } from "@/components/confirm-action";
 import {
   Card,
   PageHeader,
-  StatCard,
   buttonPrimary,
   buttonSecondary,
 } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { EntityPhoto } from "@/components/images";
+import { BrandLogo } from "@/components/brand-logo";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
 import { inputClass } from "@/components/ui";
 import {
@@ -31,6 +32,7 @@ import {
   equipmentStatusLabel,
   equipmentTypeLabel,
   formatDateTime,
+  type BranchRow,
   type EquipmentCategory,
   type EquipmentRow,
   type FormFieldRow,
@@ -51,7 +53,41 @@ const errorMessages: Record<string, string> = {
   campos: "Preencha os campos obrigatórios do formulário de equipamentos.",
   em_uso:
     "Este equipamento já está vinculado a chamados ou movimentações. Altere a situação para “Descartado” em vez de excluir.",
+  permissao:
+    "Este equipamento pertence a uma filial que não está sob sua responsabilidade. Fale com o administrador.",
 };
+
+/** "8" → "8 GB"; valores que já trazem a unidade ficam como estão. */
+function sizeLabel(value: string): string {
+  const text = value.trim();
+  if (!text) return "";
+  return /^\d+([.,]\d+)?$/.test(text) ? `${text} GB` : text;
+}
+
+/**
+ * Tipo de memória com o prefixo DDR sempre visível: "3" → "DDR 3", "DDR3" → "DDR3".
+ * O campo guarda tanto a geração digitada sozinha quanto o tipo completo.
+ */
+function ramTypeLabel(type: string): string {
+  const text = type.trim();
+  if (!text) return "";
+  return /^ddr/i.test(text) ? text : `DDR ${text}`;
+}
+
+/** RAM: "8" + "3" → "8 GB DDR 3". */
+function ramLabel(ram: string, type = ""): string {
+  const size = sizeLabel(ram);
+  const kind = ramTypeLabel(type);
+  if (!kind) return size || "—";
+  // A quantidade pode já trazer o tipo ("8 GB DDR3"): nesse caso não repete o DDR.
+  if (/ddr/i.test(size)) return size;
+  return [size, kind].filter(Boolean).join(" ");
+}
+
+/** Armazenamento: "SSD" + "120" → "SSD 120 GB". */
+function storageLabel(type: string, gb: string): string {
+  return [type.trim(), sizeLabel(gb)].filter(Boolean).join(" ") || "—";
+}
 
 function EquipmentForm({
   category,
@@ -60,6 +96,7 @@ function EquipmentForm({
   values,
   users,
   sectors,
+  branches,
 }: {
   category: EquipmentCategory;
   equipment?: EquipmentRow;
@@ -67,6 +104,7 @@ function EquipmentForm({
   values: Record<number, string>;
   users: UserRow[];
   sectors: SectorRow[];
+  branches: BranchRow[];
 }) {
   return (
     <form
@@ -82,8 +120,10 @@ function EquipmentForm({
         values={values}
         users={users}
         sectors={sectors}
+        branches={branches}
       />
-      <div className="flex justify-end pt-1">
+      <div className="flex justify-end gap-2 pt-1">
+        <ModalCancel />
         <button type="submit" className={buttonPrimary}>
           <Icon name="check" className="h-4 w-4" />
           {equipment ? "Salvar alterações" : "Cadastrar"}
@@ -100,6 +140,7 @@ export function EquipmentCategoryView({
   editingId,
   createOpen = false,
   filters = {},
+  branchIds,
 }: {
   category: EquipmentCategory;
   error: string | null;
@@ -107,13 +148,31 @@ export function EquipmentCategoryView({
   editingId: number | null;
   createOpen?: boolean;
   filters?: { q?: string; status?: string; responsavel?: string; tipo?: string };
+  /** Filiais visíveis para o técnico; ausente = todas (administrador). */
+  branchIds?: number[];
 }) {
   const meta = equipmentCategoryMeta(category)!;
+  // Computadores, smartphones e itens avulsos mostram marca (logo) e modelo em colunas separadas.
+  const splitBrandModel =
+    category === "outro" ||
+    category === "monitor" ||
+    category === "rede" ||
+    category === "smartphone" ||
+    category === "computador";
   const displayLabel =
     category === "smartphone"
       ? "Smartphone/Tablet"
       : meta.label.replace(/(^|\/)([a-z])/g, (_, separator, letter) => separator + letter.toUpperCase());
-  const allEquipments = listEquipmentByCategory(category);
+  // As categorias de tipo único têm rótulo próprio no botão de cadastro.
+  const createLabel =
+    category === "monitor"
+      ? "Nova TV/Monitor"
+      : category === "rede"
+        ? "Novo Equipamento de rede"
+        : `Novo ${displayLabel}`;
+  // O botão de cadastro mostra apenas “+ Novo”; o título da janela mantém o item.
+  const createButtonLabel = "Novo";
+  const allEquipments = listEquipmentByCategory(category, branchIds ? { branchIds } : undefined);
   const q = filters.q?.trim().toLowerCase() ?? "";
   const statusFilter = filters.status ?? "";
   const ownerFilter = filters.responsavel ?? "";
@@ -130,9 +189,11 @@ export function EquipmentCategoryView({
     const matchesType = !typeFilter || item.type === typeFilter;
     return matchesQ && matchesStatus && matchesOwner && matchesType;
   });
-  const summary = getEquipmentSummary(category);
   const users = listUsers();
   const sectors = listSectors();
+  const branches = branchIds
+    ? listBranches().filter((branch) => branchIds.includes(branch.id))
+    : listBranches();
   const fields = listFormFields(true, "equipamento");
   const editing = editingId ? equipments.find((item) => item.id === editingId) : undefined;
   const editingValues = editing ? equipmentFieldValues(editing.id) : {};
@@ -146,24 +207,11 @@ export function EquipmentCategoryView({
             ? "Notebooks e desktops com configuração, responsável e situação."
             : category === "smartphone"
               ? "Smartphones e tablets com linha, IMEI, responsável e situação."
-              : "Demais equipamentos de TI, com responsável, localização e situação."
-        }
-        action={
-          <ModalForm
-            label={`Novo ${displayLabel}`}
-            title={`Novo ${displayLabel}`}
-            description="Cadastre o item, vincule ao responsável e informe o setor quando houver."
-            defaultOpen={createOpen}
-            variant="primary"
-          >
-            <EquipmentForm
-              category={category}
-              fields={fields}
-              values={{}}
-              users={users}
-              sectors={sectors}
-            />
-          </ModalForm>
+              : category === "monitor"
+                ? "TVs e monitores com marca, modelo, responsável e situação."
+                : category === "rede"
+                  ? "Switches, roteadores e access points com responsável e localização."
+                  : "Demais equipamentos de TI, com responsável, localização e situação."
         }
       />
 
@@ -178,37 +226,6 @@ export function EquipmentCategoryView({
         </div>
       ) : null}
 
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total"
-          value={summary.total}
-          hint={`${summary.emUso} em uso · ${summary.livres} livres`}
-          icon="equipamentos"
-          tone="sky"
-        />
-        <StatCard
-          label="Manutenção / defeito"
-          value={summary.manutencao + summary.defeito}
-          hint={`${summary.manutencao} em manutenção · ${summary.defeito} com defeito · ${summary.descartados} descartados`}
-          icon="alerta"
-          tone={summary.defeito ? "rose" : summary.manutencao ? "amber" : "emerald"}
-        />
-        {category === "computador" ? (
-          <>
-            <StatCard label="Notebooks" value={summary.notebooks} icon="equipamentos" tone="indigo" />
-            <StatCard label="Desktops" value={summary.desktops} icon="equipamentos" tone="slate" />
-          </>
-        ) : (
-          <StatCard
-            label="Sem responsável"
-            value={equipments.filter((item) => !item.user_id).length}
-            hint="Disponíveis para vincular"
-            icon="usuarios"
-            tone="indigo"
-          />
-        )}
-      </div>
-
       <ListToolbar
         q={filters.q ?? ""}
         placeholder="Buscar por nome, patrimônio, marca ou responsável…"
@@ -217,13 +234,36 @@ export function EquipmentCategoryView({
         right={
           <ColumnPicker
             columns={[
+              { key: "numero", label: "Nº" },
+              { key: "imagem", label: "Imagem" },
               { key: "item", label: "Equipamento" },
+              ...(splitBrandModel
+                ? [
+                    { key: "marca", label: "Marca" },
+                    { key: "modelo", label: "Modelo" },
+                  ]
+                : [{ key: "modelo", label: "Marca/Modelo" }]),
+              { key: "patrimonio", label: "Patrimônio" },
+              { key: "tipo", label: "Tipo" },
+              ...(category === "smartphone"
+                ? [{ key: "telefone", label: "Nº de telefone" }]
+                : []),
+              ...(category === "computador"
+                ? [
+                    { key: "processador", label: "Processador" },
+                    { key: "ram", label: "RAM" },
+                    { key: "armazenamento", label: "Armazenamento" },
+                  ]
+                : []),
+              { key: "serie", label: "Série" },
+              { key: "localizacao", label: "Localização" },
+              { key: "filial", label: "Filial" },
+              { key: "desde", label: "Desde" },
               { key: "responsavel", label: "Responsável" },
               { key: "setor", label: "Setor" },
               { key: "situacao", label: "Situação" },
               { key: "acoes", label: "Ações" },
             ]}
-            storageKey={`equipamentos-${category}`}
           />
         }
       >
@@ -254,13 +294,85 @@ export function EquipmentCategoryView({
         </FilterField>
       </ListToolbar>
 
+      <SectionPanel
+        active={meta.path}
+        items={equipmentSectionItems}
+        variant="tabs"
+        rightDivider
+        right={
+          <ModalForm
+            label={createButtonLabel}
+            title={createLabel}
+            description="Cadastre o item, vincule ao responsável e informe o setor quando houver."
+            defaultOpen={createOpen}
+            variant="primary"
+          >
+            <EquipmentForm
+              category={category}
+              fields={fields}
+              values={{}}
+              users={users}
+              sectors={sectors}
+              branches={branches}
+            />
+          </ModalForm>
+        }
+      />
+
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {equipments.length ? (
           <div className="table-scroll table-fill overflow-x-auto">
-            <table data-columns-table className="min-w-full divide-y divide-slate-200 text-sm">
+            <table
+              data-columns-table
+              className="min-w-full divide-y divide-slate-200/70 text-sm [&_td]:border-r [&_td]:border-slate-100 [&_td:last-child]:border-r-0 [&_th]:border-r [&_th]:border-slate-100 [&_th:last-child]:border-r-0"
+            >
               <thead>
                 <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <th data-column="numero" data-sort="none" className="w-16 px-3 py-3 text-center">Nº</th>
+                  <th data-column="imagem" data-sort="none" className="px-3 py-3">Imagem</th>
                   <th data-column="item" className="px-5 py-3">Equipamento</th>
+                  {splitBrandModel ? (
+                    <>
+                      <th
+                        data-column="marca"
+                        data-sort={
+                          category === "computador" || category === "smartphone" ? "none" : undefined
+                        }
+                        className="w-24 px-3 py-3 text-center"
+                      >
+                        Marca
+                      </th>
+                      <th data-column="modelo" className="px-3 py-3">Modelo</th>
+                    </>
+                  ) : (
+                    <th data-column="modelo" className="px-3 py-3">Marca/Modelo</th>
+                  )}
+                  <th data-column="patrimonio" className="px-3 py-3">Patrimônio</th>
+                  <th
+                    data-column="tipo"
+                    data-sort={category === "computador" ? "none" : undefined}
+                    className="px-3 py-3"
+                  >
+                    Tipo
+                  </th>
+                  {category === "smartphone" ? (
+                    <th data-column="telefone" className="px-3 py-3">
+                      Nº de telefone
+                    </th>
+                  ) : null}
+                  {category === "computador" ? (
+                    <>
+                      <th data-column="processador" className="px-3 py-3">Processador</th>
+                      <th data-column="ram" className="px-3 py-3">RAM</th>
+                      <th data-column="armazenamento" className="px-3 py-3">
+                        Armazenamento
+                      </th>
+                    </>
+                  ) : null}
+                  <th data-column="serie" className="px-3 py-3">Série</th>
+                  <th data-column="localizacao" className="px-3 py-3">Localização</th>
+                  <th data-column="filial" className="px-3 py-3">Filial</th>
+                  <th data-column="desde" className="px-3 py-3">Desde</th>
                   <th data-column="responsavel" className="px-3 py-3">Responsável</th>
                   <th data-column="setor" className="px-3 py-3">Setor</th>
                   <th data-column="situacao" className="px-3 py-3">Situação</th>
@@ -269,32 +381,104 @@ export function EquipmentCategoryView({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {equipments.map((item) => (
-                  <tr key={item.id} className="align-top hover:bg-slate-50">
+                  <tr
+                    key={item.id}
+                    data-edit-row
+                    className="cursor-pointer align-middle hover:bg-slate-50"
+                  >
+                    <td
+                      data-column="numero"
+                      data-row-number
+                      className="px-3 py-3 text-center text-xs text-slate-500 tabular-nums"
+                    />
+                    <td data-column="imagem" className="px-3 py-3">
+                      <EntityPhoto path={item.photo_path} alt={item.name} size="md" />
+                    </td>
                     <td data-column="item" className="px-5 py-3">
-                      <div className="flex items-start gap-3">
-                        <EntityPhoto path={item.photo_path} alt={item.name} size="md" />
-                        <div className="min-w-0">
-                      <p className="font-medium text-slate-800">{item.name}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="min-w-0 truncate font-medium text-slate-800">{item.name}</p>
+                    </td>
+                    {splitBrandModel ? (
+                      <>
+                        <td data-column="marca" className="px-[4.5px] py-3 text-center text-slate-600">
+                          <BrandLogo brand={item.brand} />
+                        </td>
+                        <td data-column="modelo" className="px-3 py-3 text-slate-600">
+                          {item.model || "—"}
+                        </td>
+                      </>
+                    ) : (
+                      <td data-column="modelo" className="px-3 py-3 text-slate-600">
                         {[item.brand, item.model].filter(Boolean).join(" ") || "—"}
-                        {item.asset_tag ? ` · ${item.asset_tag}` : ""}
-                      </p>
-                      <p className="text-[11px] text-slate-400">
-                        {equipmentTypeLabel(item.type)}
-                        {item.serial ? ` · Série ${item.serial}` : ""}
-                        {item.location ? ` · ${item.location}` : ""}
-                      </p>
-                      <p className="text-[11px] text-slate-400">
-                        desde {formatDateTime(item.created_at)}
-                      </p>
-                        </div>
-                      </div>
+                      </td>
+                    )}
+                    <td data-column="patrimonio" className="px-3 py-3 font-mono text-xs text-slate-600">
+                      {item.asset_tag || "—"}
+                    </td>
+                    <td data-column="tipo" className="px-3 py-3 text-slate-600">
+                      {category === "computador" ? (
+                        // Notebook ou desktop aparecem pelo ícone, com o texto no título.
+                        <span
+                          className={`inline-flex h-9 w-9 items-center justify-center ${
+                            item.type === "desktop" ? "text-slate-700" : "text-sky-700"
+                          }`}
+                          title={equipmentTypeLabel(item.type)}
+                          aria-label={equipmentTypeLabel(item.type)}
+                        >
+                          <Icon
+                            name={item.type === "desktop" ? "desktop" : "notebook"}
+                            className="h-6 w-6"
+                          />
+                        </span>
+                      ) : (
+                        equipmentTypeLabel(item.type)
+                      )}
+                    </td>
+                    {category === "smartphone" ? (
+                      <td
+                        data-column="telefone"
+                        className="whitespace-nowrap px-3 py-3 font-mono text-xs text-slate-600"
+                      >
+                        {item.phone_number || "—"}
+                      </td>
+                    ) : null}
+                    {category === "computador" ? (
+                      <>
+                        <td data-column="processador" className="max-w-[14rem] px-3 py-3 text-slate-600">
+                          <span className="block truncate" title={item.processor || undefined}>
+                            {item.processor || "—"}
+                          </span>
+                        </td>
+                        <td
+                          data-column="ram"
+                          className="whitespace-nowrap px-3 py-3 text-slate-600"
+                        >
+                          {ramLabel(item.ram, item.ram_type)}
+                        </td>
+                        <td
+                          data-column="armazenamento"
+                          className="whitespace-nowrap px-3 py-3 text-slate-600"
+                        >
+                          {storageLabel(item.storage_type, item.storage_gb)}
+                        </td>
+                      </>
+                    ) : null}
+                    <td data-column="serie" className="px-3 py-3 font-mono text-xs text-slate-600">
+                      {item.serial || "—"}
+                    </td>
+                    <td data-column="localizacao" className="px-3 py-3 text-slate-600">
+                      {item.location || "—"}
+                    </td>
+                    <td data-column="filial" className="px-3 py-3 text-slate-600">
+                      {item.branch_name ?? "—"}
+                    </td>
+                    <td data-column="desde" className="whitespace-nowrap px-3 py-3 text-xs text-slate-500">
+                      {formatDateTime(item.created_at)}
                     </td>
                     <td data-column="responsavel" className="px-3 py-3 text-slate-600">{item.user_name ?? "—"}</td>
                     <td data-column="setor" className="px-3 py-3 text-slate-600">{item.sector_name ?? "—"}</td>
-                    <td data-column="situacao" className="px-3 py-3">
+                    <td data-column="situacao" className="px-3 py-3 text-center">
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                        className={`inline-flex h-7 w-24 items-center justify-center whitespace-nowrap rounded-lg text-xs font-semibold ring-1 ring-inset ${
                           statusStyles[item.status] ?? statusStyles.descartado
                         }`}
                       >
@@ -302,13 +486,16 @@ export function EquipmentCategoryView({
                       </span>
                     </td>
                     <td data-column="acoes" className="px-5 py-3">
-                      <div className="flex flex-col items-start gap-2">
+                      <div className="flex flex-row flex-nowrap items-center gap-1.5">
                         <ModalForm
                           label="Editar"
                           title={`Editar ${meta.label.toLowerCase()}`}
                           description={item.name}
                           icon="editar"
                           variant="link"
+                          iconOnly
+                          triggerAttrs={{ "data-edit-trigger": "" }}
+                          triggerClassName="grid h-8 w-8 place-items-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 shadow-sm transition hover:border-sky-300 hover:bg-sky-100"
                         >
                           <EquipmentForm
                             category={category}
@@ -317,6 +504,7 @@ export function EquipmentCategoryView({
                             values={equipmentFieldValues(item.id)}
                             users={users}
                             sectors={sectors}
+                            branches={branches}
                           />
                         </ModalForm>
                         <ConfirmAction
@@ -325,6 +513,8 @@ export function EquipmentCategoryView({
                           title={`Excluir ${meta.label.toLowerCase()}`}
                           description={item.name}
                           warning="Equipamentos vinculados a chamados ou movimentações não podem ser excluídos. Nesse caso, altere a situação para “Descartado”."
+                          iconOnly
+                          triggerClassName="grid h-8 w-8 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 shadow-sm transition hover:border-rose-300 hover:bg-rose-100"
                         />
                       </div>
                     </td>
@@ -339,21 +529,12 @@ export function EquipmentCategoryView({
               Nenhum registro em {meta.plural.toLowerCase()}
             </p>
             <p className="mt-1 text-sm text-slate-500">
-              Use o botão <span className="font-medium">Novo {meta.label.toLowerCase()}</span> para
-              cadastrar o primeiro item.
+              Use o botão <span className="font-medium">+ {createButtonLabel}</span> para cadastrar o
+              primeiro item.
             </p>
           </div>
         )}
       </Card>
-
-      <p className="mt-4 text-xs text-slate-400">
-        Campos técnicos exibidos:{" "}
-        {category === "computador"
-          ? "processador, frequência, geração, RAM, DDR, armazenamento e GB."
-          : category === "smartphone"
-            ? "telefone, G-mail, IMEI 1, IMEI 2, série e observações."
-            : "tipo, patrimônio, série, marca/modelo, localização e observações."}
-      </p>
 
       {editing ? (
         <ModalForm
@@ -370,6 +551,7 @@ export function EquipmentCategoryView({
             values={editingValues}
             users={users}
             sectors={sectors}
+            branches={branches}
           />
         </ModalForm>
       ) : null}

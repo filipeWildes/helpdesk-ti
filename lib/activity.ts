@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { notifyLiveChange } from "./live";
 
 export type ActivityKind =
   | "chamado"
@@ -89,6 +90,8 @@ export function logActivity(input: ActivityInput): void {
         input.detail ?? "",
         new Date().toISOString(),
       );
+    // Avisa as telas conectadas que os dados mudaram (login/logout não conta).
+    if (input.kind !== "sessao") notifyLiveChange(input.kind);
   } catch (error) {
     console.error("[log] não foi possível registrar atividade", error);
   }
@@ -173,10 +176,14 @@ export function listActivityLogs(filters: ActivityFilters = {}): ActivityLogRow[
     .all(...params, filters.limit ?? 200) as unknown as ActivityLogRow[];
 }
 
-export function listActivityActions(): string[] {
+export function listActivityActions(kind?: string): string[] {
   return (
     getDb()
-      .prepare("SELECT DISTINCT action FROM activity_logs ORDER BY action")
-      .all() as Array<{ action: string }>
+      .prepare(
+        `SELECT DISTINCT action FROM activity_logs
+          ${kind ? "WHERE kind = ?" : ""}
+          ORDER BY action`,
+      )
+      .all(...(kind ? [kind] : [])) as Array<{ action: string }>
   ).map((row) => row.action);
 }

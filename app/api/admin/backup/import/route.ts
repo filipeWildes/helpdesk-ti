@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logActivity } from "@/lib/activity";
 import { getCurrentUser } from "@/lib/auth";
 import { restoreBackup, type BackupPayload } from "@/lib/backup";
+import { notifyLiveChange } from "@/lib/live";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +30,19 @@ export async function POST(request: NextRequest) {
 
     const payload = JSON.parse(await file.text()) as BackupPayload;
     const result = restoreBackup(payload);
+    // O log também vem do arquivo; o registro da importação entra depois da troca.
+    logActivity({
+      kind: "sistema",
+      action: "Importação de backup",
+      summary: `${user.name} restaurou um backup do sistema`,
+      detail: `Arquivo validado e aplicado · arquivos enviados restaurados: ${result.uploads} · banco e log substituídos pelo conteúdo do backup.`,
+      actorId: user.id,
+      actorName: user.name,
+      userId: user.id,
+      userName: user.name,
+    });
+    // O banco inteiro mudou: todas as telas abertas precisam recarregar.
+    notifyLiveChange("restauração");
     return redirectTo(`/admin/backup?restaurado=1&arquivos=${result.uploads}`);
   } catch {
     return redirectTo("/admin/backup?erro=invalido");

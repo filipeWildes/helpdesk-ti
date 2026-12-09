@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
+import { branchScope } from "@/lib/branch-scope";
 import { getPrintingReport } from "@/lib/queries";
 import {
   formatDateTime,
@@ -13,16 +14,20 @@ function cell(value: string | number | null | undefined): string {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
-/** Exporta as movimentações de insumos do período em CSV (separador ; e BOM para o Excel). */
+/**
+ * Exporta as movimentações de insumos em CSV (separador ; e BOM para o Excel).
+ * O arquivo traz o histórico completo: o filtro de período da tela vale só para
+ * a prévia na página, para o CSV nunca sair vazio por causa da janela escolhida.
+ */
 export async function GET(request: Request) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin") {
-    return new Response("Acesso restrito a administradores.", { status: 403 });
+  if (!user || (user.role !== "admin" && user.role !== "agente")) {
+    return new Response("Acesso restrito à equipe de TI.", { status: 403 });
   }
 
-  const requested = Number(new URL(request.url).searchParams.get("dias") ?? 30);
-  const days = [7, 30, 90, 365, 0].includes(requested) ? requested : 30;
-  const report = getPrintingReport(days);
+  // Técnico exporta apenas as movimentações das filiais pelas quais responde.
+  const scope = branchScope(user);
+  const report = getPrintingReport(0, scope ? { branchIds: scope } : undefined);
 
   const header = [
     "Data",

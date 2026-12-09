@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { branchIn, branchScope } from "@/lib/branch-scope";
 import { getDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +17,11 @@ export async function GET(request: NextRequest) {
 
   const db = getDb();
   const admin = user.role === "admin";
-  const scope = admin ? "1 = 1" : "t.assignee_id = ?";
-  const scopeParams = admin ? [] : [user.id];
+  // Técnico: apenas os chamados das filiais pelas quais responde.
+  const technician = branchScope(user);
+  const technicianFilter = technician ? branchIn("t.branch_id", technician) : null;
+  const scope = admin ? "1 = 1" : technicianFilter ? technicianFilter.sql : "t.assignee_id = ?";
+  const scopeParams = admin ? [] : technicianFilter ? technicianFilter.params : [user.id];
   const after = Math.max(0, Number(request.nextUrl.searchParams.get("after") ?? 0) || 0);
 
   const max = db
@@ -34,11 +38,13 @@ export async function GET(request: NextRequest) {
   const rows = db
     .prepare(
       `SELECT t.id, t.subject, t.priority, t.created_at,
-              r.name AS requester_name, c.name AS category_name, tm.name AS team_name
+              r.name AS requester_name, c.name AS category_name, tm.name AS team_name,
+              COALESCE(o.name, t.channel) AS channel_name
          FROM tickets t
          JOIN users r ON r.id = t.requester_id
          LEFT JOIN categories c ON c.id = t.category_id
          LEFT JOIN teams tm ON tm.id = t.team_id
+         LEFT JOIN form_options o ON o.kind = 'canal' AND o.slug = t.channel
         WHERE t.id > ? AND ${scope}
         ORDER BY t.id ASC
         LIMIT 20`,
@@ -51,6 +57,7 @@ export async function GET(request: NextRequest) {
     requester_name: string;
     category_name: string | null;
     team_name: string | null;
+    channel_name: string | null;
   }>;
 
   const lastId = rows.length ? rows[rows.length - 1].id : after;

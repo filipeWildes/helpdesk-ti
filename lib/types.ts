@@ -5,7 +5,7 @@ export type TicketStatus =
   | "em_andamento"
   | "aguardando"
   | "resolvido"
-  | "fechado"
+  | "excluido"
   | "cancelado";
 
 export type DashboardMode = "resumo" | "dashboard" | "ambos";
@@ -29,11 +29,51 @@ export interface SectorRow {
   id: number;
   name: string;
   notes: string;
+  /** Filial principal do setor (opcional): a primeira escolhida no cadastro. */
+  branch_id: number | null;
+  branch_name: string | null;
+  /** Todas as filiais do setor, na ordem do cadastro (a primeira é a principal). */
+  branch_ids: number[];
+  /** Nomes de todas as filiais separados por " · ". */
+  branch_names: string | null;
   created_at: string;
   users_count: number;
 }
 
-export type EquipmentCategory = "computador" | "smartphone" | "outro";
+/** Cidade cadastrada pelo administrador; agrupa as filiais. */
+export interface CityRow {
+  id: number;
+  name: string;
+  state: string;
+  notes: string;
+  created_at: string;
+  branches_count: number;
+}
+
+/**
+ * Filial de uma cidade. `technician_id` é o técnico responsável principal: os
+ * chamados abertos por usuários desta filial são atribuídos a ele automaticamente.
+ * `technician_ids`/`technician_names` trazem todos os responsáveis, na ordem escolhida.
+ */
+export interface BranchRow {
+  id: number;
+  city_id: number;
+  name: string;
+  technician_id: number | null;
+  notes: string;
+  created_at: string;
+  city_name: string;
+  city_state: string;
+  technician_name: string | null;
+  /** Todos os técnicos responsáveis, na ordem do cadastro (o primeiro é o principal). */
+  technician_ids: number[];
+  /** Nomes de todos os responsáveis separados por " · ". */
+  technician_names: string | null;
+  users_count: number;
+  tickets_count: number;
+}
+
+export type EquipmentCategory = "computador" | "smartphone" | "monitor" | "rede" | "outro";
 export type EquipmentRowCategory = EquipmentCategory | "impressora";
 
 export interface EquipmentRow {
@@ -49,6 +89,8 @@ export interface EquipmentRow {
   location: string;
   user_id: number | null;
   sector_id: number | null;
+  branch_id: number | null;
+  branch_name: string | null;
   status: string;
   processor: string;
   cpu_frequency: string;
@@ -87,6 +129,18 @@ export const EQUIPMENT_CATEGORIES: Array<{
     path: "/admin/equipamentos/smartphones",
   },
   {
+    value: "monitor",
+    label: "TV/monitor",
+    plural: "TVs e Monitores",
+    path: "/admin/equipamentos/monitores",
+  },
+  {
+    value: "rede",
+    label: "Rede",
+    plural: "Rede",
+    path: "/admin/equipamentos/rede",
+  },
+  {
     value: "outro",
     label: "Outro",
     plural: "Outros",
@@ -116,9 +170,16 @@ export const OTHER_EQUIPMENT_TYPES: Array<{ value: string; label: string }> = [
   { value: "cftv_seguranca", label: "CFTV e Segurança" },
   { value: "energia", label: "Energia" },
   { value: "armazenamento", label: "Armazenamento" },
-  { value: "rede", label: "Rede" },
-  { value: "monitores", label: "Monitores" },
   { value: "perifericos", label: "Periféricos" },
+];
+
+/** Tipos usados pelas categorias próprias de TVs/monitores e de rede. */
+export const MONITOR_EQUIPMENT_TYPES: Array<{ value: string; label: string }> = [
+  { value: "monitores", label: "TV/Monitor" },
+];
+
+export const NETWORK_EQUIPMENT_TYPES: Array<{ value: string; label: string }> = [
+  { value: "rede", label: "Rede" },
 ];
 
 export const EQUIPMENT_STATUSES: Array<{ value: string; label: string }> = [
@@ -197,6 +258,11 @@ export interface UserRow {
   email: string;
   sector_id: number | null;
   sector_name: string | null;
+  branch_id: number | null;
+  branch_name: string | null;
+  /** Filiais do usuário (até duas), com a principal primeiro. */
+  branch_ids?: number[];
+  branch_names?: string | null;
   role: Role;
   is_primary: number;
   team_id: number | null;
@@ -219,6 +285,7 @@ export interface TicketRow {
   category_id: number | null;
   equipment_id: number | null;
   sector_id: number | null;
+  branch_id: number | null;
   created_at: string;
   updated_at: string;
   first_response_at: string | null;
@@ -226,6 +293,15 @@ export interface TicketRow {
   closed_at: string | null;
   due_response_at: string | null;
   due_resolution_at: string | null;
+  /** Status anterior à resposta da equipe; restaurado quando o solicitante responde. */
+  status_before_waiting: TicketStatus | null;
+  /** 1 quando o chamado foi excluído: some das listas e fica na caixa de excluídos. */
+  deleted_by_requester: number;
+  deleted_at: string | null;
+  /** Usuário que excluiu o chamado (dono da caixa de excluídos). */
+  deleted_by: number | null;
+  /** Hostname (ou IP) da máquina de onde o chamado foi aberto. */
+  requester_host: string;
 }
 
 export interface TicketListItem extends TicketRow {
@@ -236,6 +312,9 @@ export interface TicketListItem extends TicketRow {
   equipment_name: string | null;
   equipment_asset_tag: string | null;
   sector_name: string | null;
+  branch_name: string | null;
+  /** Nome de quem excluiu o chamado (coluna Usuário da caixa de excluídos). */
+  deleted_by_name: string | null;
   attachment_path: string | null;
   attachment_name: string | null;
   /** Preenchido pela listagem para indicar se este usuário já abriu o chamado. */
@@ -272,7 +351,7 @@ export const STATUS_LABELS: Record<TicketStatus, string> = {
   em_andamento: "Em andamento",
   aguardando: "Aguardando solicitante",
   resolvido: "Resolvido",
-  fechado: "Fechado",
+  excluido: "Excluído",
   cancelado: "Cancelado",
 };
 
@@ -314,7 +393,43 @@ export function formatRelative(value: string | null): string {
  * ------------------------------------------------------------------ */
 
 export type PrinterKind = "toner" | "tinta" | "termica";
-export type SupplyCategory = "toner" | "tinta" | "drum" | "papel" | "etiqueta" | "ribbon";
+
+/** Estoque com o mesmo modelo para impressão e informática. */
+export type SupplyArea = "impressao" | "informatica";
+
+export const SUPPLY_AREAS: Array<{ value: SupplyArea; label: string; noun: string }> = [
+  { value: "impressao", label: "Insumos de impressão", noun: "impressão" },
+  { value: "informatica", label: "Insumos de informática", noun: "informática" },
+];
+
+export function supplyAreaLabel(value: string): string {
+  return SUPPLY_AREAS.find((area) => area.value === value)?.label ?? value;
+}
+
+/** Área do insumo no formulário; ausente = insumos de impressão. */
+export function supplyAreaFrom(value: unknown): SupplyArea {
+  return value === "informatica" ? "informatica" : "impressao";
+}
+
+export type SupplyCategory =
+  | "toner"
+  | "tinta"
+  | "drum"
+  | "papel"
+  | "etiqueta"
+  | "ribbon"
+  | "mouse"
+  | "teclado"
+  | "cabo"
+  | "memoria"
+  | "armazenamento"
+  | "fonte"
+  | "adaptador"
+  | "webcam"
+  | "headset"
+  | "fone"
+  | "teclado_mouse"
+  | "outro";
 export type SupplyUnit = "unidade" | "caixa" | "pacote" | "rolo" | "resma";
 export type FormScope = "chamado" | "equipamento" | "impressora" | "insumo";
 export type MovementKind = "entrada" | "saida";
@@ -335,13 +450,66 @@ export const SUPPLY_CATEGORIES: Array<{ value: SupplyCategory; label: string }> 
   { value: "ribbon", label: "Ribbon" },
 ];
 
-export const SUPPLY_UNITS: Array<{ value: SupplyUnit; label: string; plural: string }> = [
+export const SUPPLY_UNITS: Array<{
+  value: SupplyUnit;
+  label: string;
+  plural: string;
+  /** Unidade fora do cadastro novo, mantida só para registros já existentes. */
+  retired?: boolean;
+}> = [
   { value: "unidade", label: "Unidade", plural: "unidades" },
-  { value: "caixa", label: "Caixa", plural: "caixas" },
-  { value: "pacote", label: "Pacote", plural: "pacotes" },
+  { value: "caixa", label: "Caixa", plural: "caixas", retired: true },
+  { value: "pacote", label: "Pacote", plural: "pacotes", retired: true },
   { value: "rolo", label: "Rolo", plural: "rolos" },
   { value: "resma", label: "Resma", plural: "resmas" },
 ];
+
+/** Unidades oferecidas no cadastro de insumos (Caixa e Pacote foram retiradas). */
+export const SUPPLY_UNIT_OPTIONS = SUPPLY_UNITS.filter((unit) => !unit.retired);
+
+/** Categorias da informática: periféricos, peças e cabos do dia a dia. */
+export const INFO_SUPPLY_CATEGORIES: Array<{ value: SupplyCategory; label: string }> = [
+  { value: "mouse", label: "Mouse" },
+  { value: "teclado", label: "Teclado" },
+  { value: "teclado_mouse", label: "Teclado + Mouse" },
+  { value: "cabo", label: "Cabo" },
+  { value: "fone", label: "Fone" },
+  { value: "fonte", label: "Fonte" },
+  { value: "adaptador", label: "Adaptador" },
+  { value: "webcam", label: "Webcam" },
+  { value: "headset", label: "Headset" },
+  { value: "outro", label: "Outro" },
+];
+
+/** Categorias retiradas do cadastro: seguem válidas só para registros já existentes. */
+export const RETIRED_SUPPLY_CATEGORIES: Array<{ value: SupplyCategory; label: string }> = [
+  { value: "memoria", label: "Memória" },
+  { value: "armazenamento", label: "Armazenamento" },
+];
+
+/** Todas as categorias aceitas pelo banco, incluindo as retiradas do cadastro. */
+export const ALL_SUPPLY_CATEGORIES: Array<{ value: SupplyCategory; label: string }> = [
+  ...SUPPLY_CATEGORIES,
+  ...INFO_SUPPLY_CATEGORIES,
+  ...RETIRED_SUPPLY_CATEGORIES,
+];
+
+/** Unidades usadas pelos insumos de informática. */
+export const INFO_SUPPLY_UNIT_OPTIONS: Array<{ value: SupplyUnit; label: string }> = [
+  { value: "unidade", label: "Unidade" },
+  { value: "caixa", label: "Caixa" },
+  { value: "pacote", label: "Pacote" },
+];
+
+/** Categorias oferecidas no cadastro conforme a área do estoque. */
+export function supplyCategoriesFor(area: SupplyArea) {
+  return area === "informatica" ? INFO_SUPPLY_CATEGORIES : SUPPLY_CATEGORIES;
+}
+
+/** Unidades oferecidas no cadastro conforme a área do estoque. */
+export function supplyUnitsFor(area: SupplyArea) {
+  return area === "informatica" ? INFO_SUPPLY_UNIT_OPTIONS : SUPPLY_UNIT_OPTIONS;
+}
 
 export const MOVEMENT_KINDS: Array<{ value: MovementKind; label: string }> = [
   { value: "entrada", label: "Entrada" },
@@ -353,7 +521,7 @@ export function printerKindLabel(value: string): string {
 }
 
 export function supplyCategoryLabel(value: string): string {
-  return SUPPLY_CATEGORIES.find((category) => category.value === value)?.label ?? value;
+  return ALL_SUPPLY_CATEGORIES.find((category) => category.value === value)?.label ?? value;
 }
 
 export function supplyUnitLabel(value: string): string {
@@ -375,6 +543,11 @@ export interface PrinterRow {
   brand: string;
   model: string;
   location: string;
+  branch_id: number | null;
+  branch_name: string | null;
+  /** Situação do equipamento: em_uso, livre, manutencao, defeito ou descartado. */
+  status: string;
+  /** Derivado da situação: 0 apenas para descartadas. */
   active: number;
   notes: string;
   photo_path: string;
@@ -386,9 +559,14 @@ export interface PrinterRow {
 export interface PrintSupplyRow {
   id: number;
   name: string;
+  /** Modelo do insumo (ex.: MX Master 3); vazio quando não informado. */
+  model: string;
+  area: SupplyArea;
   category: SupplyCategory;
   unit: SupplyUnit;
   min_stock: number;
+  branch_id: number | null;
+  branch_name: string | null;
   notes: string;
   photo_path: string;
   created_at: string;
@@ -423,6 +601,9 @@ export interface SupplyMovementRow {
   id: number;
   supply_id: number;
   printer_id: number | null;
+  /** Equipamento de destino das movimentações de insumos de informática. */
+  equipment_id: number | null;
+  equipment_name: string | null;
   kind: MovementKind;
   quantity: number;
   notes: string;
@@ -431,12 +612,39 @@ export interface SupplyMovementRow {
   reversed_by_id: number | null;
   /** Preenchido quando esta linha é o lançamento compensatório de outra movimentação. */
   reversal_of_id: number | null;
+  /** Data efetiva da movimentação (AAAA-MM-DD); nas antigas, a data do registro. */
+  moved_at: string | null;
+  /** Setor que solicitou a resma (movimentações de papel A4). */
+  sector_id: number | null;
+  sector_name: string | null;
+  /** Usuário que solicitou a resma (movimentações de papel A4). */
+  requester_id: number | null;
+  requester_name: string | null;
   created_at: string;
   supply_name: string;
   category: SupplyCategory;
   unit: SupplyUnit;
+  area: SupplyArea;
   printer_name: string | null;
   actor_name: string | null;
+}
+
+/** Data sem hora (dd/mm/aaaa) a partir de AAAA-MM-DD ou de um carimbo ISO completo. */
+export function formatDateOnly(value: string | null): string {
+  if (!value) return "—";
+  const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (parts) return `${parts[3]}/${parts[2]}/${parts[1]}`;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeZone: "America/Sao_Paulo",
+  }).format(parsed);
+}
+
+/** Data de hoje (AAAA-MM-DD) no fuso de São Paulo, para campos de data do formulário. */
+export function todayDateValue(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 }
 
 export function formatMinutes(minutes: number): string {

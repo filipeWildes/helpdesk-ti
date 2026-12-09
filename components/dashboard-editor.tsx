@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { reorderDashboardAction, toggleDashboardWidgetAction } from "@/lib/actions";
+import { reorderDashboardAction, toggleDashboardWidgetAction } from "@/lib/controllers/dashboard";
 import type { DashboardScope } from "@/lib/dashboard";
 import { Icon } from "./icons";
 import { buttonSecondary, buttonSuccess } from "./ui";
@@ -103,7 +103,7 @@ export function DashboardEditor({
             } ${over === item.key && dragging && dragging !== item.key ? "bg-indigo-50/70" : ""}`}
           >
             <span
-              className="grid h-8 w-6 cursor-grab place-items-center rounded text-slate-400 active:cursor-grabbing"
+              className="drag-handle grid h-8 w-6 place-items-center rounded text-slate-400"
               title="Arraste para reordenar"
               aria-hidden="true"
             >

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { DismissAlertButton } from "./dismiss-alert";
 import { Icon, type IconName } from "./icons";
 import type { Role, TicketStatus } from "@/lib/types";
 import { ROLE_LABELS, STATUS_LABELS } from "@/lib/types";
@@ -14,7 +13,7 @@ const statusStyles: Record<TicketStatus, string> = {
   em_andamento: "bg-indigo-50 text-indigo-700 ring-indigo-200",
   aguardando: "bg-amber-50 text-amber-700 ring-amber-200",
   resolvido: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  fechado: "bg-slate-100 text-slate-600 ring-slate-200",
+  excluido: "bg-slate-100 text-slate-600 ring-slate-200",
   cancelado: "bg-rose-50 text-rose-700 ring-rose-200",
 };
 
@@ -32,16 +31,48 @@ const roleStyles: Record<Role, string> = {
   solicitante: "bg-slate-100 text-slate-600 ring-slate-200",
 };
 
-export function StatusBadge({ status }: { status: TicketStatus }) {
-  return <span className={`${badgeBase} ${statusStyles[status]}`}>{STATUS_LABELS[status]}</span>;
+export function StatusBadge({
+  status,
+  className = "",
+  labelClassName = "",
+}: {
+  status: TicketStatus;
+  className?: string;
+  /** Ajustes só no texto (ex.: fonte menor para caber no retângulo da lista). */
+  labelClassName?: string;
+}) {
+  return (
+    <span className={`${badgeBase} ${statusStyles[status]} ${className}`.trim()}>
+      <span className={labelClassName}>{STATUS_LABELS[status]}</span>
+    </span>
+  );
 }
 
-export function SlaBadge({ state, label }: { state: SlaState; label: string }) {
-  return <span className={`${badgeBase} ${slaStyles[state]}`}>{label}</span>;
+export function SlaBadge({
+  state,
+  label,
+  className = "",
+}: {
+  state: SlaState;
+  label: string;
+  className?: string;
+}) {
+  return <span className={`${badgeBase} ${slaStyles[state]} ${className}`.trim()}>{label}</span>;
 }
 
 export function RoleBadge({ role }: { role: Role }) {
   return <span className={`${badgeBase} ${roleStyles[role]}`}>{ROLE_LABELS[role]}</span>;
+}
+
+/** Papel em etiqueta retangular, no mesmo formato da coluna Status das listas. */
+export function RoleTag({ role, className = "" }: { role: Role; className?: string }) {
+  return (
+    <span
+      className={`inline-flex h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${roleStyles[role]} ${className}`.trim()}
+    >
+      {ROLE_LABELS[role]}
+    </span>
+  );
 }
 
 export function Card({
@@ -140,59 +171,6 @@ export function StatCard({
     <Link href={href} className="group block h-full">
       {card}
     </Link>
-  );
-}
-
-export function AlertBanner({
-  tone = "info",
-  icon = "alerta",
-  title,
-  description,
-  action,
-  className = "",
-  dismissKey,
-  variant = "alert",
-}: {
-  tone?: "info" | "warning" | "danger";
-  icon?: IconName;
-  title: ReactNode;
-  description?: ReactNode;
-  action?: ReactNode;
-  className?: string;
-  dismissKey?: string;
-  /** "alert" mantém o vermelho padrão; "info" usa a faixa informativa indigo. */
-  variant?: "alert" | "info";
-}) {
-  // Todas as faixas de alerta são vermelhas, independentemente do tom original.
-  const tones =
-    variant === "info"
-      ? {
-          info: "border-indigo-400 bg-gradient-to-r from-indigo-600 to-violet-700 shadow-indigo-950/20",
-          warning:
-            "border-indigo-400 bg-gradient-to-r from-indigo-600 to-violet-700 shadow-indigo-950/20",
-          danger:
-            "border-indigo-400 bg-gradient-to-r from-indigo-600 to-violet-700 shadow-indigo-950/20",
-        }
-      : {
-          info: "border-red-500 bg-gradient-to-r from-red-600 to-rose-600 shadow-red-950/20",
-          warning: "border-red-500 bg-gradient-to-r from-red-600 to-rose-600 shadow-red-950/20",
-          danger: "border-red-500 bg-gradient-to-r from-red-600 to-rose-600 shadow-red-950/20",
-        };
-  return (
-    <div
-      role="alert"
-      className={`alert-banner flex flex-wrap items-center gap-3 rounded-xl border border-l-4 p-4 text-white shadow-lg ${tones[tone]} ${className}`}
-    >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/15 text-white">
-        <Icon name={icon} className="h-5 w-5" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold text-white">{title}</p>
-        {description ? <p className="text-xs text-white/90">{description}</p> : null}
-      </div>
-      {action}
-      {dismissKey ? <DismissAlertButton alertKey={dismissKey} /> : null}
-    </div>
   );
 }
 

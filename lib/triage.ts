@@ -10,6 +10,26 @@ export type TriagePriority = "critica" | "alta" | "media" | "baixa";
 
 const CATEGORY_RULES: Array<{ category: string; terms: string[] }> = [
   {
+    category: "Solicitação de Insumos",
+    terms: [
+      "solicitar toner",
+      "solicito toner",
+      "preciso de toner",
+      "reposição de toner",
+      "acabou o toner",
+      "toner acabou",
+      "solicitar tinta",
+      "acabou a tinta",
+      "reposição de tinta",
+      "pedido de insumo",
+      "solicitação de insumo",
+      "solicitar insumo",
+      "resma",
+      "papel a4",
+      "etiqueta",
+    ],
+  },
+  {
     category: "Impressoras",
     terms: ["impressora", "toner", "tinta", "drum", "papel", "atolamento", "imprimir", "scanner"],
   },
@@ -109,6 +129,34 @@ export const TRIAGE_PRIORITY_LABELS: Record<TriagePriority, string> = {
 
 export function triagePriorityLabel(value: string): string {
   return TRIAGE_PRIORITY_LABELS[value as TriagePriority] ?? value;
+}
+
+/**
+ * Procura a filial citada no relato pelo nome da filial ou pela cidade.
+ *
+ * A cidade só identifica a filial quando ela tem uma única unidade; quando há
+ * várias, citar a cidade não basta e a triagem deixa a escolha para o formulário.
+ */
+export function suggestBranch(
+  text: string,
+  branches: Array<{ id: number; name: string; city_name: string }>,
+): { id: number; name: string } | undefined {
+  const body = normalize(text);
+  let best: { id: number; name: string; score: number } | undefined;
+
+  for (const branch of branches) {
+    const name = normalize(branch.name).trim();
+    const city = normalize(branch.city_name).trim();
+    const sameCity = branches.filter((item) => normalize(item.city_name).trim() === city).length;
+    const nameScore = name.length >= 3 && body.includes(name) ? 2 : 0;
+    const cityScore = city.length >= 3 && body.includes(city) && sameCity === 1 ? 1 : 0;
+    const score = nameScore + cityScore;
+    if (score > 0 && (!best || score > best.score)) {
+      best = { id: branch.id, name: branch.name, score };
+    }
+  }
+
+  return best ? { id: best.id, name: best.name } : undefined;
 }
 
 export interface TriageSuggestion {

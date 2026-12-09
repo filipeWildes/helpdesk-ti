@@ -92,7 +92,16 @@ function applySort(table: HTMLTableElement, header: HTMLTableCellElement) {
     next === "asc" ? "ascending" : next === "desc" ? "descending" : "none",
   );
 
-  const originals = originalRows.get(table) ?? Array.from(tbody.rows);
+  // Linhas reordenadas pela tabela são as mesmas do cache, então ele continua válido. Já
+  // quando a lista é atualizada (registro criado ou excluído), o conjunto muda e o cache
+  // precisa ser refeito: senão as linhas novas ficariam de fora da ordenação, presas no
+  // topo da lista.
+  const rows = Array.from(tbody.rows);
+  const present = new Set(rows);
+  const cached = originalRows.get(table);
+  const stale =
+    !cached || cached.length !== rows.length || cached.some((row) => !present.has(row));
+  const originals = stale ? rows : cached;
   originalRows.set(table, originals);
 
   if (next === null) {

@@ -1,18 +1,22 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { branchScope } from "@/lib/branch-scope";
 import {
   countUnreadTickets,
   getDashboard,
   getDashboardLayout,
   getInventoryDashboard,
+  listUnreadReplyAlerts,
   type Breakdown,
   type InventoryDashboard,
 } from "@/lib/queries";
-import { dashboardAlertWidget, dashboardSummaryWidget, dashboardWidget } from "@/lib/dashboard";
+import { dashboardSummaryWidget, dashboardWidget } from "@/lib/dashboard";
+import { equipmentBreakdownHref, ticketBreakdownHref } from "@/lib/dashboard-links";
 import { DashboardGrid, type DashboardGridItem } from "@/components/dashboard-grid";
-import { PanelModeSwitch } from "@/components/panel-mode-switch";
-import { PanelAlertItem, PanelAlerts, type PanelAlert } from "@/components/panel-alerts";
-import { withoutDismissedAlerts } from "@/lib/alert-dismissal";
+import { NoticeBoard, type NoticeAlert } from "@/components/notice-board";
+import { NoticeToastBridge } from "@/components/notice-toasts";
+import { stockTextClass } from "@/lib/stock-tone";
+import { ticketCode } from "@/lib/types";
 import {
   Card,
   PageHeader,
@@ -24,7 +28,13 @@ import {
 import { Icon } from "@/components/icons";
 import { ModalForm } from "@/components/modal-form";
 import { TicketCreateForm } from "@/components/ticket-create-form";
-import type { DashboardMode } from "@/lib/types";
+import { TICKET_PENDING } from "@/components/ticket-pending";
+
+/** Primeira linha da mensagem, curta o bastante para caber em um aviso. */
+function excerpt(body: string): string {
+  const clean = body.replace(/\s+/g, " ").trim();
+  return clean.length > 140 ? `${clean.slice(0, 140)}…` : clean;
+}
 
 const slaColors: Record<string, string> = {
   Violado: "bg-rose-500",
@@ -63,30 +73,37 @@ function BreakdownCard({
       </div>
 
       {items.length ? (
-        <div className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1">
-          {items.slice(0, 8).map((item) => (
-            <div key={item.label}>
-              <div className="flex items-center justify-between gap-3 text-sm">
-                {hrefFor?.(item.label) ? (
-                  <Link
-                    href={hrefFor(item.label)!}
-                    className="truncate font-medium text-slate-700 hover:text-indigo-600 hover:underline"
-                  >
+        <div className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-4 [scrollbar-gutter:stable]">
+          {items.slice(0, 8).map((item) => {
+            const href = hrefFor?.(item.label);
+            const row = (
+              <>
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="truncate font-medium text-slate-700 group-hover:text-indigo-600">
                     {item.label}
-                  </Link>
-                ) : (
-                  <span className="truncate font-medium text-slate-700">{item.label}</span>
-                )}
-                <span className="shrink-0 text-slate-500">{item.value}</span>
-              </div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className={`h-full rounded-full ${tone?.[item.label] ?? "bg-indigo-500"}`}
-                  style={{ width: `${Math.max(6, (item.value / max) * 100)}%` }}
-                />
-              </div>
-            </div>
-          ))}
+                  </span>
+                  <span className="shrink-0 text-slate-500">{item.value}</span>
+                </div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className={`h-full rounded-full ${tone?.[item.label] ?? "bg-indigo-500"}`}
+                    style={{ width: `${Math.max(6, (item.value / max) * 100)}%` }}
+                  />
+                </div>
+              </>
+            );
+            return href ? (
+              <Link
+                key={item.label}
+                href={href}
+                className="group block rounded-md outline-none transition focus-visible:ring-2 focus-visible:ring-indigo-400"
+              >
+                {row}
+              </Link>
+            ) : (
+              <div key={item.label}>{row}</div>
+            );
+          })}
         </div>
       ) : (
         <p className="mt-4 text-sm text-slate-500">Nenhum chamado registrado ainda.</p>
@@ -131,8 +148,15 @@ function SupplyCard({ inventory }: { inventory: InventoryDashboard }) {
           <ul className="mt-2 space-y-2">
             {inventory.lowStock.slice(0, 5).map((supply) => (
               <li key={supply.id} className="flex items-center justify-between gap-3 text-sm">
-                <span className="truncate text-slate-700">{supply.name}</span>
-                <span className="shrink-0 font-medium text-amber-700">
+                <Link
+                  href={`/admin/impressao/lista?q=${encodeURIComponent(supply.name)}`}
+                  className="truncate text-slate-700 hover:text-indigo-600 hover:underline"
+                >
+                  {supply.name}
+                </Link>
+                <span
+                  className={`shrink-0 font-medium ${stockTextClass(supply.stock, supply.min_stock)}`}
+                >
                   {supply.stock}/{supply.min_stock}
                 </span>
               </li>
@@ -141,6 +165,14 @@ function SupplyCard({ inventory }: { inventory: InventoryDashboard }) {
         ) : (
           <p className="mt-2 text-sm text-slate-500">Todos os insumos estão acima do mínimo.</p>
         )}
+        {inventory.lowStock.length ? (
+          <Link
+            href="/admin/impressao/lista?estoque=baixo"
+            className="mt-2 inline-flex text-xs font-semibold text-indigo-700 hover:text-indigo-600"
+          >
+            Ver itens abaixo do mínimo →
+          </Link>
+        ) : null}
       </div>
 
       <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
@@ -158,37 +190,45 @@ export default async function DashboardPage({
   const user = await requireUser();
   const params = await searchParams;
   const isAdmin = user.role === "admin";
+  // Equipamentos e insumos também estão liberados para a equipe técnica.
+  const canEquipment = isAdmin || user.role === "agente";
   const isStaff = user.role !== "solicitante";
-  const mode: DashboardMode = user.dashboard_mode ?? "ambos";
-  const showSummary = mode !== "dashboard";
-  const showDashboard = mode !== "resumo";
-  const customizing = params.personalizar === "1" && (showSummary || showDashboard);
+  // O painel mostra sempre o resumo e os quadros; a antiga barra de exibição saiu.
+  const showSummary = true;
+  const showDashboard = true;
+  const customizing = params.personalizar === "1";
   const data = getDashboard(user);
   const layout = getDashboardLayout(user);
   const summaryLayout = getDashboardLayout(user, "principal", "summary");
-  const alertLayout = getDashboardLayout(user, "principal", "alerts");
-  const inventory = isStaff ? getInventoryDashboard() : null;
+  // Técnico: inventário e estoque apenas das filiais pelas quais responde.
+  const inventoryScope = isStaff ? branchScope(user) : null;
+  const inventory = isStaff
+    ? getInventoryDashboard(inventoryScope ? { branchIds: inventoryScope } : undefined)
+    : null;
   const totalOpen = data.open + data.inProgress + data.waiting;
   const firstName = user.name.split(" ")[0];
   const unread = isStaff ? countUnreadTickets(user) : 0;
 
-  const alerts: PanelAlert[] = [];
+  // A chave de cada aviso recorrente carrega a situação atual: quem dispensou
+  // “3 chamados não lidos” volta a ser avisado quando o número muda (chegou um
+  // chamado novo, outra máquina entrou em manutenção etc.).
+  const alerts: NoticeAlert[] = [];
   if (unread > 0) {
     alerts.push({
-      key: "unread-tickets",
+      key: `unread-tickets:${unread}`,
       tone: "info",
       icon: "chamados",
-      title: `${unread} ${unread === 1 ? "chamado não visualizado" : "chamados não visualizados"}`,
+      title: `${unread} ${unread === 1 ? "chamado não lido" : "chamados não lidos"}`,
       description: "Há chamados aguardando a primeira leitura da equipe.",
       href: "/chamados?leitura=nao_vistos&status=todos",
-      actionLabel: "Ver não visualizados",
+      actionLabel: "Ver não lidos",
     });
   }
   if (inventory && (inventory.equipmentMaintenance > 0 || inventory.equipmentDefective > 0)) {
     const attention = inventory.equipmentMaintenance + inventory.equipmentDefective;
     alerts.push({
-      key: "equipment-attention",
-      tone: inventory.equipmentDefective > 0 ? "danger" : "warning",
+      key: `equipment-attention:${attention}`,
+      tone: "danger",
       icon: inventory.equipmentDefective > 0 ? "alerta" : "equipamentos",
       title: `${attention} ${
         attention === 1
@@ -196,48 +236,36 @@ export default async function DashboardPage({
           : "equipamentos em manutenção ou com defeito"
       }`,
       description: `${inventory.equipmentMaintenance} em manutenção · ${inventory.equipmentDefective} com defeito`,
-      href: isAdmin ? "/admin/equipamentos/lista" : undefined,
+      href: canEquipment ? "/admin/equipamentos" : undefined,
       actionLabel: "Ver equipamentos",
     });
   }
   if (inventory?.lowStock.length) {
     const names = inventory.lowStock.slice(0, 3).map((supply) => supply.name).join(" · ");
     alerts.push({
-      key: "low-stock",
+      key: `low-stock:${inventory.lowStock.length}`,
       tone: "warning",
       icon: "impressao",
       title: `${inventory.lowStock.length} ${
         inventory.lowStock.length === 1 ? "insumo abaixo do mínimo" : "insumos abaixo do mínimo"
       }`,
       description: `Reposição pendente: ${names}${inventory.lowStock.length > 3 ? " · …" : ""}`,
-      href: isAdmin ? "/admin/impressao/lista?estoque=baixo" : undefined,
+      href: canEquipment ? "/admin/impressao/lista?estoque=baixo" : undefined,
       actionLabel: "Ver insumos",
     });
   }
 
-  const alertsByKey = new Map(alerts.map((alert) => [alert.key, alert]));
-  const visibleAlerts = await withoutDismissedAlerts(
-    alertLayout
-      .filter((item) => item.visible)
-      .flatMap((item) => {
-        const alert = alertsByKey.get(item.key);
-        return alert ? [alert] : [];
-      }),
-  );
-  const alertItems: DashboardGridItem[] = alertLayout.flatMap((item) => {
-    const widget = dashboardAlertWidget(item.key);
-    const alert = alertsByKey.get(item.key);
-    if (!widget || !alert) return [];
-    return [
-      {
-        key: item.key,
-        visible: item.visible,
-        title: widget.title,
-        hint: widget.hint,
-        content: <PanelAlertItem alert={alert} />,
-      },
-    ];
-  });
+  // Novas mensagens nos chamados entram no mesmo quadro, com o tom roxo.
+  const replyAlerts: NoticeAlert[] = listUnreadReplyAlerts(user).map((reply) => ({
+    key: `ticket-reply-${reply.message_id}`,
+    tone: "purple",
+    icon: "chamados",
+    title: `Nova mensagem no chamado ${ticketCode(reply.ticket_id)}`,
+    description: `${reply.author_name}: ${excerpt(reply.body)}`,
+    href: `/chamados/${reply.ticket_id}`,
+    actionLabel: user.role === "solicitante" ? "Visualizar chamado" : "Abrir chamado",
+  }));
+  const allAlerts = [...alerts, ...replyAlerts];
 
   const breakdowns: Record<string, Breakdown[]> = {
     status: data.byStatus,
@@ -264,6 +292,7 @@ export default async function DashboardPage({
           hint={hint}
           items={inventory.equipmentByCategory}
           tone={{ Manutenção: "bg-amber-500" }}
+          hrefFor={(label) => equipmentBreakdownHref("equipmentCategory", label)}
         />
       );
     }
@@ -276,20 +305,7 @@ export default async function DashboardPage({
         hint={hint}
         items={breakdowns[key] ?? []}
         tone={key === "sla" ? slaColors : undefined}
-        hrefFor={
-          key === "sla"
-            ? (label) => {
-                const slugs: Record<string, string> = {
-                  Violado: "violado",
-                  "Em risco": "risco",
-                  Cumprido: "cumprido",
-                  "No prazo": "prazo",
-                };
-                const slug = slugs[label];
-                return slug ? `/chamados?status=todos&sla=${slug}` : undefined;
-              }
-            : undefined
-        }
+        hrefFor={(label) => ticketBreakdownHref(key, label)}
       />
     );
   }
@@ -364,7 +380,7 @@ export default async function DashboardPage({
             hint={`${inventory.equipmentInUse} em uso · ${inventory.equipmentByCategory.map((item) => `${item.label}: ${item.value}`).join(" · ")}`}
             icon="equipamentos"
             tone="indigo"
-            href="/admin/equipamentos/lista"
+            href="/admin/equipamentos"
           />
         );
       case "summaryEquipmentAttention":
@@ -373,7 +389,7 @@ export default async function DashboardPage({
           <StatCard
             label="Manutenção / defeito"
             value={inventory.equipmentMaintenance + inventory.equipmentDefective}
-            href="/admin/equipamentos/lista?situacao=reparo"
+            href="/admin/equipamentos"
             hint={`${inventory.equipmentMaintenance} em manutenção · ${inventory.equipmentDefective} com defeito`}
             icon="alerta"
             tone={
@@ -459,16 +475,33 @@ export default async function DashboardPage({
                 {customizing ? "Concluir" : "Personalizar painel"}
               </Link>
             ) : null}
-            <ModalForm
-              label="Novo chamado"
-              title="Novo chamado"
-              description="Descreva o problema com o máximo de detalhes para agilizar o atendimento."
-            >
-              <TicketCreateForm user={user} />
-            </ModalForm>
+            {/* Abrir chamado fica no painel de chamados; aqui só para o solicitante. */}
+            {!isStaff ? (
+              <ModalForm
+                label="Novo"
+                title="Novo chamado"
+                description="Descreva o problema com o máximo de detalhes para agilizar o atendimento."
+                pendingMessage={TICKET_PENDING}
+              >
+                <TicketCreateForm user={user} />
+              </ModalForm>
+            ) : null}
           </div>
         }
       />
+
+      {/* O quadro de avisos fica no topo do painel; itens novos também viram quadros flutuantes. */}
+      {/* O quadro fica sempre visível: sem avisos, mostra o contorno verde. */}
+      <NoticeBoard alerts={allAlerts} className="mb-5" />
+      <NoticeToastBridge
+        alerts={allAlerts.map((alert) => ({
+          key: alert.key,
+          title: String(alert.title),
+          description: alert.description ? String(alert.description) : undefined,
+          tone: alert.tone,
+        }      ))}
+      />
+
 
       {!isStaff ? (
         <div className="mb-5 grid gap-3 sm:grid-cols-3">
@@ -495,23 +528,6 @@ export default async function DashboardPage({
         </div>
       ) : null}
 
-      <div className="mb-5">
-        <PanelModeSwitch mode={mode} />
-      </div>
-
-      {customizing && alertItems.length ? (
-        <div className="mb-5">
-          <DashboardGrid
-            items={alertItems}
-            scope="principal"
-            section="alerts"
-            variant="alert"
-          />
-        </div>
-      ) : (
-        <PanelAlerts alerts={visibleAlerts} className="mb-5" />
-      )}
-
       {showSummary ? (
         customizing ? (
           <DashboardGrid
@@ -522,7 +538,7 @@ export default async function DashboardPage({
             columns={4}
           />
         ) : summaryVisible.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {summaryVisible.map(({ key }) => (
               <div key={key} className="h-full">
                 {summaryContent(key)}
@@ -530,7 +546,7 @@ export default async function DashboardPage({
             ))}
           </div>
         ) : (
-          <Card className="p-6">
+          <Card className="mb-5 p-6">
             <p className="text-sm text-slate-600">
               Todos os resumos estão ocultos.{" "}
               <Link href="/?personalizar=1" className="font-medium text-indigo-600 hover:text-indigo-500">
@@ -544,19 +560,19 @@ export default async function DashboardPage({
 
       {showDashboard ? (
         customizing ? (
-          <div className="mt-6">
-            <DashboardGrid items={gridItems} />
+          <div>
+            <DashboardGrid items={gridItems} showHint={!showSummary} />
           </div>
         ) : visible.length ? (
-          <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {visible.map(({ key, widget }) => (
-              <div key={key} className="h-full">
+              <div key={key} className="h-full min-w-0">
                 {widgetContent(key, widget!.title, widget!.hint)}
               </div>
             ))}
           </div>
         ) : (
-          <Card className="mt-6 p-6">
+          <Card className="p-6">
             <p className="text-sm text-slate-600">
               Todos os quadros estão ocultos.{" "}
               <Link href="/?personalizar=1" className="font-medium text-indigo-600 hover:text-indigo-500">

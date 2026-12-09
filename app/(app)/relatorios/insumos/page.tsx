@@ -1,16 +1,17 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
+import { branchScope } from "@/lib/branch-scope";
 import { getPrintingReport, type Breakdown } from "@/lib/queries";
 import {
   Card,
   PageHeader,
-  StatCard,
   buttonSecondary,
   buttonSuccess,
   inputClass,
   labelClass,
 } from "@/components/ui";
 import { Icon } from "@/components/icons";
+import { stockTextClass } from "@/lib/stock-tone";
 import {
   formatDateTime,
   printerKindLabel,
@@ -75,11 +76,13 @@ export default async function PrintingReportsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireAdmin();
+  const user = await requireStaff();
   const params = await searchParams;
   const requested = Number(params.dias ?? 30);
   const days = PERIODS.some((period) => period.value === requested) ? requested : 30;
-  const report = getPrintingReport(days);
+  // Técnico: apenas impressoras e insumos das filiais pelas quais responde.
+  const scope = branchScope(user);
+  const report = getPrintingReport(days, scope ? { branchIds: scope } : undefined);
   const periodLabel = PERIODS.find((period) => period.value === days)?.label ?? "";
   const movements = report.movements.slice(0, 30);
 
@@ -87,16 +90,18 @@ export default async function PrintingReportsPage({
     <>
       <PageHeader
         title="Relatórios de insumos"
-        subtitle={`Consumo e reposição de impressão · ${periodLabel.toLowerCase()}`}
+        subtitle={`Consumo e reposição de impressão${scope ? " da sua filial" : ""} · ${periodLabel.toLowerCase()}`}
         action={
           <div className="flex flex-wrap gap-2">
-            <Link
+            {/* Link do Next trata a resposta do CSV como página e trava o próximo download. */}
+            <a
               href={`/relatorios/insumos/exportar?dias=${days}`}
+              download
               className={buttonSuccess}
             >
               <Icon name="relatorio" className="h-4 w-4" />
               Baixar CSV
-            </Link>
+            </a>
             <Link href="/relatorios" className={buttonSecondary}>
               <Icon name="voltar" className="h-4 w-4" />
               Relatórios
@@ -133,48 +138,13 @@ export default async function PrintingReportsPage({
             </Link>
           ) : null}
           <p className="ml-auto max-w-sm text-xs text-slate-500">
-            Considera as movimentações registradas no período. O CSV traz cada entrada e saída com
-            insumo, impressora, responsável e observação.
+            Considera as movimentações registradas no período. O CSV traz o histórico completo, com
+            cada entrada e saída, insumo, impressora, responsável e observação.
           </p>
         </form>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Entradas no período"
-          value={report.entries}
-          hint="Itens recebidos no estoque"
-          icon="novo"
-          tone="emerald"
-        />
-        <StatCard
-          label="Saídas no período"
-          value={report.exits}
-          hint={`${report.movements.length} movimentações registradas`}
-          icon="impressao"
-          tone="indigo"
-        />
-        <StatCard
-          label="Saldo em estoque"
-          value={report.stockTotal}
-          hint="Soma dos saldos atuais de todos os insumos"
-          icon="filas"
-          tone="sky"
-        />
-        <StatCard
-          label="Abaixo do mínimo"
-          value={report.lowStock.length}
-          hint={
-            report.lowStock.length
-              ? report.lowStock.map((supply) => supply.name).join(", ")
-              : "Nenhuma reposição pendente"
-          }
-          icon="alerta"
-          tone={report.lowStock.length ? "amber" : "emerald"}
-        />
-      </div>
-
-      <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <BreakdownTable
           title="Saídas por categoria"
           hint="Quantidade consumida no período"
@@ -187,7 +157,7 @@ export default async function PrintingReportsPage({
           </div>
           {report.bySupply.length ? (
             <div className="table-scroll overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-100 text-sm">
+              <table data-columns-table className="min-w-full divide-y divide-slate-100 text-sm">
                 <thead>
                   <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                     <th className="px-5 py-2">Insumo</th>
@@ -206,7 +176,12 @@ export default async function PrintingReportsPage({
                       </td>
                       <td className="px-3 py-2 text-right text-emerald-700">{supply.entries}</td>
                       <td className="px-3 py-2 text-right text-slate-700">{supply.exits}</td>
-                      <td className="px-5 py-2 text-right font-medium text-slate-800">
+                      <td
+                        className={`px-5 py-2 text-right font-medium ${stockTextClass(
+                          supply.stock,
+                          supply.min_stock,
+                        )}`}
+                      >
                         {supply.stock} {supplyUnitLabel(supply.unit).toLowerCase()}
                       </td>
                     </tr>
@@ -228,7 +203,7 @@ export default async function PrintingReportsPage({
           </div>
           {report.byPrinter.length ? (
             <div className="table-scroll overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-100 text-sm">
+              <table data-columns-table className="min-w-full divide-y divide-slate-100 text-sm">
                 <thead>
                   <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                     <th className="px-5 py-2">Impressora</th>
@@ -268,7 +243,7 @@ export default async function PrintingReportsPage({
             <p className="text-xs text-slate-500">Entradas e saídas registradas no período.</p>
           </div>
           {report.byMonth.length ? (
-            <table className="min-w-full divide-y divide-slate-100 text-sm">
+            <table data-columns-table className="min-w-full divide-y divide-slate-100 text-sm">
               <thead>
                 <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <th className="px-5 py-2">Mês</th>
@@ -300,7 +275,7 @@ export default async function PrintingReportsPage({
               Insumos com saldo igual ou abaixo do estoque mínimo.
             </p>
           </div>
-          <table className="min-w-full divide-y divide-amber-100 text-sm">
+          <table data-columns-table className="min-w-full divide-y divide-amber-100 text-sm">
             <thead>
               <tr className="text-left text-xs font-semibold uppercase tracking-wide text-amber-800">
                 <th className="px-5 py-2">Insumo</th>
@@ -316,7 +291,12 @@ export default async function PrintingReportsPage({
                   <td className="px-3 py-2 text-slate-600">
                     {supplyCategoryLabel(supply.category)}
                   </td>
-                  <td className="px-3 py-2 text-right font-semibold text-amber-700">
+                  <td
+                    className={`px-3 py-2 text-right font-semibold ${stockTextClass(
+                      supply.stock,
+                      supply.min_stock,
+                    )}`}
+                  >
                     {supply.stock} {supplyUnitLabel(supply.unit).toLowerCase()}
                   </td>
                   <td className="px-5 py-2 text-right text-slate-600">{supply.min_stock}</td>
@@ -331,18 +311,21 @@ export default async function PrintingReportsPage({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
           <div>
             <h2 className="font-semibold text-slate-900">Movimentações do período</h2>
-            <p className="text-xs text-slate-500">Prévia das 30 mais recentes.</p>
+            <p className="text-xs text-slate-500">
+              Prévia das 30 mais recentes; o CSV traz o histórico completo.
+            </p>
           </div>
-          <Link
+          <a
             href={`/relatorios/insumos/exportar?dias=${days}`}
+            download
             className="text-xs font-semibold text-indigo-600 hover:text-indigo-500"
           >
             Exportar lista completa
-          </Link>
+          </a>
         </div>
         {movements.length ? (
           <div className="table-scroll overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+            <table data-columns-table className="min-w-full divide-y divide-slate-200 text-sm">
               <thead>
                 <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <th className="px-5 py-3">Data</th>

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
+import { branchScope } from "@/lib/branch-scope";
 import { getEquipmentReport, type Breakdown } from "@/lib/queries";
 import {
   Card,
   PageHeader,
-  StatCard,
   buttonSecondary,
   buttonSuccess,
 } from "@/components/ui";
@@ -46,20 +46,23 @@ function BreakdownTable({ title, hint, items }: { title: string; hint: string; i
 }
 
 export default async function EquipmentReportPage() {
-  await requireAdmin();
-  const report = getEquipmentReport();
+  const user = await requireStaff();
+  // Técnico: relatório restrito às filiais pelas quais responde.
+  const scope = branchScope(user);
+  const report = getEquipmentReport(scope ? { branchIds: scope } : undefined);
 
   return (
     <>
       <PageHeader
         title="Relatório de equipamentos"
-        subtitle="Inventário completo: computadores, smartphones, impressoras e demais equipamentos."
+        subtitle={`Inventário${scope ? " da sua filial" : " completo"}: computadores, smartphones, impressoras e demais equipamentos.`}
         action={
           <div className="flex flex-wrap gap-2">
-            <Link href="/relatorios/equipamentos/exportar" className={buttonSuccess}>
+            {/* Link do Next trata a resposta do CSV como página e trava o próximo download. */}
+            <a href="/relatorios/equipamentos/exportar" download className={buttonSuccess}>
               <Icon name="relatorio" className="h-4 w-4" />
               Baixar CSV
-            </Link>
+            </a>
             <Link href="/relatorios" className={buttonSecondary}>
               <Icon name="voltar" className="h-4 w-4" />
               Relatórios
@@ -68,38 +71,7 @@ export default async function EquipmentReportPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total de equipamentos"
-          value={report.total}
-          hint={`${report.inUse} em uso · ${report.withoutOwner} sem responsável`}
-          icon="equipamentos"
-          tone="sky"
-        />
-        <StatCard
-          label="Em uso"
-          value={report.inUse}
-          hint="Vinculados a um responsável"
-          icon="check"
-          tone="emerald"
-        />
-        <StatCard
-          label="Em manutenção"
-          value={report.maintenance}
-          hint={`${report.discarded} descartados`}
-          icon="alerta"
-          tone={report.maintenance ? "amber" : "slate"}
-        />
-        <StatCard
-          label="Sem responsável"
-          value={report.withoutOwner}
-          hint="Disponíveis para vincular a chamados"
-          icon="usuarios"
-          tone="indigo"
-        />
-      </div>
-
-      <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <BreakdownTable
           title="Por categoria"
           hint="Todos os equipamentos são registros únicos"
@@ -115,19 +87,20 @@ export default async function EquipmentReportPage() {
           <div>
             <h2 className="font-semibold text-slate-900">Inventário</h2>
             <p className="text-xs text-slate-500">
-              {report.items.length} equipamentos em todas as categorias.
+              {report.items.length} equipamentos{scope ? " na sua filial" : " em todas as categorias"}.
             </p>
           </div>
-          <Link
+          <a
             href="/relatorios/equipamentos/exportar"
+            download
             className="text-xs font-semibold text-indigo-600 hover:text-indigo-500"
           >
             Exportar lista completa
-          </Link>
+          </a>
         </div>
         {report.items.length ? (
           <div className="table-scroll overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+            <table data-columns-table className="min-w-full divide-y divide-slate-200 text-sm">
               <thead>
                 <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <th className="px-5 py-3">Equipamento</th>

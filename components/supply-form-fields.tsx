@@ -1,8 +1,12 @@
 import {
-  SUPPLY_CATEGORIES,
-  SUPPLY_UNITS,
+  supplyCategoriesFor,
+  supplyCategoryLabel,
+  supplyUnitsFor,
+  supplyUnitLabel,
+  type BranchRow,
   type FormFieldRow,
   type PrintSupplyRow,
+  type SupplyArea,
 } from "@/lib/types";
 import { inputClass, labelClass } from "./ui";
 import { PhotoField } from "./photo-field";
@@ -12,19 +16,59 @@ export function SupplyFormFields({
   fields,
   supply,
   values,
+  branches,
+  area = "impressao",
 }: {
   fields: FormFieldRow[];
   supply?: PrintSupplyRow;
   values: Record<number, string>;
+  branches: BranchRow[];
+  area?: SupplyArea;
 }) {
+  const categories = supplyCategoriesFor(area);
+  const units = supplyUnitsFor(area);
+
   return (
     <div className="grid gap-3 sm:grid-cols-2">
+      <input type="hidden" name="area" value={area} />
       <PhotoField
         id={`supply-photo-${supply?.id ?? "novo"}`}
         currentPath={supply?.photo_path}
         alt={supply?.name ?? "Foto do insumo"}
         label="Foto do insumo"
       />
+      <div>
+        <label className={labelClass} htmlFor={`supply-branch-${supply?.id ?? "novo"}`}>
+          Filial
+        </label>
+        <select
+          id={`supply-branch-${supply?.id ?? "novo"}`}
+          name="branch_id"
+          defaultValue={supply?.branch_id ? String(supply.branch_id) : ""}
+          className={inputClass}
+        >
+          <option value="">Não informada</option>
+          {branches.map((branch) => (
+            <option key={branch.id} value={branch.id}>
+              {branch.city_name} · {branch.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      {area === "informatica" ? (
+        <div>
+          <label className={labelClass} htmlFor={`supply-model-${supply?.id ?? "novo"}`}>
+            Modelo
+          </label>
+          <input
+            id={`supply-model-${supply?.id ?? "novo"}`}
+            name="model"
+            defaultValue={supply?.model ?? ""}
+            placeholder="Ex.: MX Master 3"
+            className={inputClass}
+          />
+        </div>
+      ) : null}
       {fields
         .filter((field) => field.visible === 1)
         .map((field) => {
@@ -43,10 +87,14 @@ export function SupplyFormFields({
                 <select
                   id={id}
                   name="category"
-                  defaultValue={supply?.category ?? "toner"}
+                  defaultValue={supply?.category ?? categories[0]?.value}
                   className={inputClass}
                 >
-                  {SUPPLY_CATEGORIES.map((category) => (
+                  {/* Categoria retirada do cadastro mantém o valor do registro antigo. */}
+                  {supply && !categories.some((item) => item.value === supply.category) ? (
+                    <option value={supply.category}>{supplyCategoryLabel(supply.category)}</option>
+                  ) : null}
+                  {categories.map((category) => (
                     <option key={category.value} value={category.value}>
                       {category.label}
                     </option>
@@ -59,7 +107,11 @@ export function SupplyFormFields({
                   defaultValue={supply?.unit ?? "unidade"}
                   className={inputClass}
                 >
-                  {SUPPLY_UNITS.map((unit) => (
+                  {/* Registro antigo com unidade retirada mantém o valor atual. */}
+                  {supply && !units.some((unit) => unit.value === supply.unit) ? (
+                    <option value={supply.unit}>{supplyUnitLabel(supply.unit)}</option>
+                  ) : null}
+                  {units.map((unit) => (
                     <option key={unit.value} value={unit.value}>
                       {unit.label}
                     </option>

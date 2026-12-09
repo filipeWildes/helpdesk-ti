@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "./icons";
+import { LIVE_REFRESH_EVENT } from "./live-refresh";
 import { ticketCode } from "@/lib/types";
 
 interface AlertItem {
@@ -13,6 +14,7 @@ interface AlertItem {
   requester_name: string;
   category_name: string | null;
   team_name: string | null;
+  channel_name?: string | null;
 }
 
 const PRIORITY_LABELS: Record<string, string> = {
@@ -22,16 +24,17 @@ const PRIORITY_LABELS: Record<string, string> = {
   baixa: "Baixa",
 };
 
-// Todos os avisos de novos chamados usam o vermelho padrão dos alertas.
+// Aviso de chamado novo em azul (indigo); a faixa de nova mensagem é roxa.
 const ALERT_STYLE = {
-  card: "border-red-500 bg-red-50 shadow-red-950/20",
-  label: "text-red-700",
-  icon: "bg-red-600 text-white",
+  card: "border-indigo-400 bg-indigo-50 shadow-indigo-950/20",
+  label: "text-indigo-700",
+  icon: "bg-indigo-600 text-white",
 };
 
 /**
- * Atualização automática dos chamados novos. Não usa WebSocket nem serviço externo:
- * consulta o endpoint autenticado a cada 5 segundos enquanto a sessão estiver aberta.
+ * Atualização automática dos chamados novos. Não usa WebSocket nem serviço
+ * externo: uma consulta ao abrir a tela e, depois, só quando o servidor envia o
+ * comando único de atualização pela conexão de `/api/live`.
  */
 export function TicketAlerts({
   role,
@@ -42,21 +45,20 @@ export function TicketAlerts({
 }) {
   const [items, setItems] = useState<AlertItem[]>([]);
   const lastId = useRef(initialLastId);
-  const stopped = useRef(false);
 
   useEffect(() => {
     if (role === "solicitante") return;
-    let timer: number | undefined;
+    let stopped = false;
 
     async function poll() {
-      if (stopped.current) return;
+      if (stopped) return;
       try {
         const response = await fetch(`/api/notifications?after=${lastId.current}`, {
           cache: "no-store",
         });
         if (response.status === 401) {
-          stopped.current = true;
-          if (timer) window.clearInterval(timer);
+          stopped = true;
+          window.removeEventListener(LIVE_REFRESH_EVENT, poll);
           return;
         }
         if (!response.ok) return;
@@ -66,14 +68,15 @@ export function TicketAlerts({
           setItems((current) => [...data.items!, ...current].slice(0, 5));
         }
       } catch {
-        // Rede momentaneamente indisponível: a próxima consulta tenta novamente.
+        // Rede momentaneamente indisponível: a próxima atualização tenta de novo.
       }
     }
 
-    timer = window.setInterval(poll, 5000);
+    void poll();
+    window.addEventListener(LIVE_REFRESH_EVENT, poll);
     return () => {
-      stopped.current = true;
-      if (timer) window.clearInterval(timer);
+      stopped = true;
+      window.removeEventListener(LIVE_REFRESH_EVENT, poll);
     };
   }, [role]);
 
@@ -108,6 +111,7 @@ export function TicketAlerts({
               </Link>
               <p className="mt-1 text-xs font-medium text-slate-700">
                 {item.requester_name} · {PRIORITY_LABELS[item.priority] ?? item.priority}
+                {item.channel_name ? ` · ${item.channel_name}` : ""}
                 {item.category_name ? ` · ${item.category_name}` : ""}
               </p>
               <p className="mt-1 text-xs text-slate-600">
@@ -118,7 +122,7 @@ export function TicketAlerts({
               type="button"
               aria-label="Dispensar aviso"
               onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-red-400 hover:bg-red-100 hover:text-red-700"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-indigo-400 hover:bg-indigo-100 hover:text-indigo-700"
             >
               <Icon name="fechar" className="h-3.5 w-3.5" />
             </button>

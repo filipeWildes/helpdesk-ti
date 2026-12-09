@@ -1,4 +1,5 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
+import { branchScope } from "@/lib/branch-scope";
 import { EquipmentCategoryView } from "@/components/equipment-category-view";
 
 export default async function ComputersPage({
@@ -6,13 +7,15 @@ export default async function ComputersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireAdmin();
+  const user = await requireStaff();
+  const scope = branchScope(user);
   const params = await searchParams;
   return (
     <EquipmentCategoryView
       category="computador"
       error={typeof params.erro === "string" ? params.erro : null}
       ok={typeof params.ok === "string" ? params.ok : null}
+      branchIds={scope ?? undefined}
       editingId={Number(params.editar ?? 0) || null}
       createOpen={params.modal === "novo"}
       filters={{

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { loginAction } from "@/lib/actions";
+import { loginAction } from "@/lib/controllers/auth";
 import { Icon } from "./icons";
 import { buttonPrimary, inputClass, labelClass } from "./ui";
 

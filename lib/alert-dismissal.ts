@@ -4,11 +4,22 @@ import { SESSION_COOKIE } from "./auth";
 
 /**
  * Faixas de alerta que podem ser dispensadas. A lista é fechada para que o
- * cookie só receba nomes conhecidos.
+ * cookie só receba nomes conhecidos. Os avisos recorrentes carregam a situação
+ * no fim da chave (`unread-tickets:3`), então uma dispensa antiga não esconde a
+ * ocorrência seguinte; a de resposta carrega o id da última mensagem avisada.
  */
-const ALERT_KEYS = new Set(["unread-tickets", "equipment-attention", "low-stock"]);
+const ALERT_KEY_PATTERNS = [
+  /^unread-tickets(?::\d+)?$/,
+  /^equipment-attention(?::\d+)?$/,
+  /^low-stock(?::\d+)?$/,
+  /^ticket-reply-\d+$/,
+];
 
 const COOKIE_PREFIX = "hd_alert_";
+
+function isKnownAlertKey(key: string): boolean {
+  return ALERT_KEY_PATTERNS.some((pattern) => pattern.test(key));
+}
 
 /** Marcador da sessão de login atual: muda a cada novo login. */
 function sessionStamp(token: string): string {
@@ -53,8 +64,24 @@ export async function withoutDismissedAlerts<T extends { key: string }>(
   return alerts.filter((alert) => !dismissed.has(alert.key));
 }
 
+/**
+ * Esquece a dispensa dos avisos que não existem mais: quando o alerta é
+ * resolvido (chamados lidos, equipamento consertado, estoque reposto), ele sai do
+ * quadro e a próxima ocorrência volta a aparecer, em vez de ficar escondida pelo
+ * clique de uma sessão anterior.
+ */
+export async function clearResolvedDismissals(activeKeys: string[]): Promise<void> {
+  const store = await cookies();
+  const active = new Set(activeKeys);
+  for (const cookie of store.getAll()) {
+    if (!cookie.name.startsWith(COOKIE_PREFIX)) continue;
+    const key = cookie.name.slice(COOKIE_PREFIX.length);
+    if (!active.has(key)) store.delete(cookie.name);
+  }
+}
+
 export async function dismissAlert(key: string): Promise<void> {
-  if (!ALERT_KEYS.has(key)) return;
+  if (!isKnownAlertKey(key)) return;
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return;

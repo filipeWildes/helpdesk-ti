@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition, type ReactNode } from "react";
-import { reorderDashboardAction, toggleDashboardWidgetAction } from "@/lib/actions";
+import { reorderDashboardAction, toggleDashboardWidgetAction } from "@/lib/controllers/dashboard";
 import type { DashboardScope, DashboardSection } from "@/lib/dashboard";
 import { buttonSecondary } from "./ui";
 
@@ -24,12 +24,15 @@ export function DashboardGrid({
   section = "dashboard",
   variant = "dashboard",
   columns = 3,
+  showHint = true,
 }: {
   items: DashboardGridItem[];
   scope?: DashboardScope;
   section?: DashboardSection;
   variant?: "dashboard" | "summary" | "alert";
   columns?: 3 | 4;
+  /** Mostra a faixa de instruções acima da grade; o painel exibe uma única vez. */
+  showHint?: boolean;
 }) {
   const isSummary = variant === "summary";
   const isAlert = variant === "alert";
@@ -82,14 +85,12 @@ export function DashboardGrid({
 
   return (
     <div>
-      <p className="alert-inline alert-inline-info">
-        {isAlert
-          ? "Arraste as faixas de alerta para reordenar. Clique em uma faixa para ocultá-la ou mostrá-la; as ocultas continuam visíveis, apenas esmaecidas."
-          : isSummary
-            ? "Arraste os resumos para reordenar. Clique em um resumo para ocultá-lo ou mostrá-lo; os ocultos continuam visíveis, apenas esmaecidos."
-            : "Arraste os quadros para reordenar. Clique em um quadro para ocultá-lo ou mostrá-lo; os ocultos continuam visíveis, apenas esmaecidos."}{" "}
-        Suas escolhas ficam salvas.
-      </p>
+      {showHint ? (
+        <p className="alert-inline alert-inline-info">
+          Arraste os itens para reordenar. Clique em um item para ocultá-lo ou mostrá-lo; os
+          ocultos continuam visíveis, apenas esmaecidos. Suas escolhas ficam salvas.
+        </p>
+      ) : null}
       <div
         className={
           isAlert
@@ -123,7 +124,7 @@ export function DashboardGrid({
               }, 50);
             }}
             onClick={() => toggle(item.key)}
-            className={`relative cursor-grab transition active:cursor-grabbing ${
+            className={`drag-handle relative transition ${
               item.visible ? "" : "opacity-40 grayscale"
             } ${dragging === item.key ? "opacity-20" : ""} ${
               over === item.key && dragging && dragging !== item.key ? "ring-2 ring-indigo-400" : ""

@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
+import { branchScope } from "@/lib/branch-scope";
 import { getEquipmentReport } from "@/lib/queries";
 import {
   equipmentCategoryMeta,
@@ -17,11 +18,13 @@ function cell(value: string | number | null | undefined): string {
 /** Exporta o inventário completo de equipamentos em CSV. */
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin") {
-    return new Response("Acesso restrito a administradores.", { status: 403 });
+  if (!user || (user.role !== "admin" && user.role !== "agente")) {
+    return new Response("Acesso restrito à equipe de TI.", { status: 403 });
   }
 
-  const report = getEquipmentReport();
+  // Técnico exporta apenas o inventário das filiais pelas quais responde.
+  const scope = branchScope(user);
+  const report = getEquipmentReport(scope ? { branchIds: scope } : undefined);
 
   const header = [
     "Nome",

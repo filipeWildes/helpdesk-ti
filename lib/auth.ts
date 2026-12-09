@@ -25,6 +25,14 @@ export async function createSession(userId: number): Promise<void> {
     path: "/",
     expires: expiresAt,
   });
+  // Identificador público do usuário, usado pelas preferências de interface
+  // (por exemplo, visibilidade de imagens por página). Não é segredo.
+  store.set("hd_uid", String(userId), {
+    httpOnly: false,
+    sameSite: "lax",
+    path: "/",
+    expires: expiresAt,
+  });
 }
 
 export async function destroySession(): Promise<void> {
@@ -34,6 +42,7 @@ export async function destroySession(): Promise<void> {
     getDb().prepare("DELETE FROM sessions WHERE token = ?").run(token);
   }
   store.delete(SESSION_COOKIE);
+  store.delete("hd_uid");
 }
 
 export const getCurrentUser = cache(async (): Promise<UserRow | null> => {
@@ -45,10 +54,12 @@ export const getCurrentUser = cache(async (): Promise<UserRow | null> => {
     .prepare(
       `SELECT u.id, u.name, u.login, u.email, u.sector_id, u.role, u.is_primary,
               u.team_id, u.photo_path, u.dashboard_mode, u.active, u.created_at,
+              u.branch_id, b.name AS branch_name,
               sct.name AS sector_name
          FROM sessions s
          JOIN users u ON u.id = s.user_id
          LEFT JOIN sectors sct ON sct.id = u.sector_id
+         LEFT JOIN branches b ON b.id = u.branch_id
         WHERE s.token = ? AND s.expires_at > ? AND u.active = 1`,
     )
     .get(token, new Date().toISOString()) as UserRow | undefined;
@@ -64,6 +75,11 @@ export async function requireUser(): Promise<UserRow> {
 
 export function isStaff(user: Pick<UserRow, "role">): boolean {
   return user.role === "admin" || user.role === "agente";
+}
+
+/** Administrador primário: o único que altera o e-mail remetente do módulo E-mail. */
+export function isPrimaryAdmin(user: Pick<UserRow, "role" | "is_primary">): boolean {
+  return user.role === "admin" && Boolean(user.is_primary);
 }
 
 export async function requireStaff(): Promise<UserRow> {

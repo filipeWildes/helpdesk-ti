@@ -1,11 +1,18 @@
 import { changePasswordAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
 import { listTeams } from "@/lib/queries";
-import { Card, PageHeader, RoleBadge, buttonPrimary, inputClass, labelClass } from "@/components/ui";
+import {
+  Card,
+  PageHeader,
+  RoleBadge,
+  buttonPrimary,
+  inputClass,
+  labelClass,
+} from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { EntityPhoto } from "@/components/images";
 import { ProfilePhoto } from "@/components/profile-photo";
-import { ModalForm } from "@/components/modal-form";
+import { ModalCancel, ModalForm } from "@/components/modal-form";
 
 /** Modal de troca de senha, posicionado no topo do quadro do perfil. */
 function ChangePasswordButton({ defaultOpen }: { defaultOpen: boolean }) {
@@ -57,7 +64,8 @@ function ChangePasswordButton({ defaultOpen }: { defaultOpen: boolean }) {
             className={inputClass}
           />
         </div>
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          <ModalCancel />
           <button type="submit" className={buttonPrimary}>
             <Icon name="check" className="h-4 w-4" />
             Alterar senha
@@ -94,9 +102,9 @@ export default async function ProfilePage({
                 : "Não foi possível concluir a alteração."}
           </div>
         ) : null}
-        {ok ? (
+        {ok === "foto" ? (
           <div className="alert-inline alert-inline-success">
-            {ok === "foto" ? "Foto do perfil atualizada com sucesso." : "Senha alterada com sucesso."}
+            Foto do perfil atualizada com sucesso.
           </div>
         ) : null}
 

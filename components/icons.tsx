@@ -10,6 +10,12 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   chamados: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
+  email: (
+    <>
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <path d="m22 7-10 6L2 7" />
+    </>
+  ),
   novo: (
     <>
       <path d="M12 5v14" />
@@ -68,6 +74,39 @@ const paths: Record<string, ReactNode> = {
       <path d="M6 9V3h12v6" />
       <rect x="3" y="9" width="18" height="8" rx="2" />
       <path d="M7 17h10v4H7z" />
+    </>
+  ),
+  rede: (
+    <>
+      <circle cx="12" cy="5" r="2.5" />
+      <circle cx="5" cy="19" r="2.5" />
+      <circle cx="19" cy="19" r="2.5" />
+      <path d="M12 7.5v5" />
+      <path d="M12 12.5H5v4" />
+      <path d="M12 12.5h7v4" />
+    </>
+  ),
+  // Notebook: monitor com pedestal e base.
+  notebook: (
+    <>
+      <rect x="3" y="2" width="18" height="12" rx="2" />
+      <path d="M12 14v5" />
+      <path d="M8 21h8" />
+    </>
+  ),
+  // Desktop: gabinete em pé, com baias e botão de ligar.
+  desktop: (
+    <>
+      <rect x="6" y="2" width="12" height="20" rx="2" />
+      <path d="M10 6h4" />
+      <path d="M10 10h4" />
+      <circle cx="12" cy="17" r="1.5" />
+    </>
+  ),
+  video: (
+    <>
+      <rect x="2" y="6" width="13" height="12" rx="2" />
+      <path d="M15 10.5 22 7v10l-7-3.5z" />
     </>
   ),
   sair: (
@@ -133,6 +172,14 @@ const paths: Record<string, ReactNode> = {
     <>
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
+    </>
+  ),
+  anexo: <path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l8.57-8.57a4 4 0 1 1 5.66 5.66l-8.58 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />,
+  imagem: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <circle cx="8.5" cy="8.5" r="1.5" />
+      <path d="m21 15-5-5L5 21" />
     </>
   ),
   excluir: (

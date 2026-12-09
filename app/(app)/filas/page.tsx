@@ -1,18 +1,18 @@
-import { createTeamAction, updateTeamAction } from "@/lib/actions";
+import { createTeamAction, deleteTeamAction, updateTeamAction } from "@/lib/actions";
 import { requireAdmin } from "@/lib/auth";
 import { listPriorities, listTeams } from "@/lib/queries";
 import {
   Card,
   PageHeader,
   buttonPrimary,
-  buttonSecondary,
   inputClass,
   labelClass,
 } from "@/components/ui";
 import { Icon } from "@/components/icons";
-import { ModalForm } from "@/components/modal-form";
+import { ModalCancel, ModalForm } from "@/components/modal-form";
+import { ConfirmAction } from "@/components/confirm-action";
 import { formatMinutes, type TeamRow } from "@/lib/types";
-import { ListToolbar } from "@/components/list-toolbar";
+import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
 
 function TeamFields({ team }: { team?: TeamRow }) {
   const id = team?.id ?? "nova";
@@ -87,8 +87,17 @@ export default async function TeamsPage({
   const params = await searchParams;
   const allTeams = listTeams();
   const q = typeof params.q === "string" ? params.q.trim().toLowerCase() : "";
+  const rawSla = typeof params.sla === "string" ? params.sla : "";
+  const sla = ["curto", "medio", "longo"].includes(rawSla) ? rawSla : "";
   const teams = allTeams.filter(
-    (team) => !q || [team.name, team.description].some((value) => value.toLowerCase().includes(q)),
+    (team) =>
+      (!sla ||
+        (sla === "curto"
+          ? team.resolution_minutes <= 120
+          : sla === "medio"
+            ? team.resolution_minutes > 120 && team.resolution_minutes <= 480
+            : team.resolution_minutes > 480)) &&
+      (!q || [team.name, team.description].some((value) => value.toLowerCase().includes(q))),
   );
   const priorities = listPriorities();
   const error = typeof params.erro === "string" ? params.erro : null;
@@ -106,7 +115,8 @@ export default async function TeamsPage({
           >
             <form action={createTeamAction} className="space-y-3">
               <TeamFields />
-              <div className="flex justify-end pt-1">
+              <div className="flex justify-end gap-2 pt-1">
+                <ModalCancel />
                 <button type="submit" className={buttonPrimary}>
                   <Icon name="check" className="h-4 w-4" />
                   Criar fila
@@ -121,52 +131,132 @@ export default async function TeamsPage({
         <div className="alert-inline alert-inline-error">
           {error === "duplicada"
             ? "Já existe uma fila com esse nome."
-            : "Informe um nome com pelo menos 2 caracteres."}
+            : error === "em_uso"
+              ? "Esta fila possui chamados, usuários ou categorias vinculados e não pode ser excluída."
+              : "Informe um nome com pelo menos 2 caracteres."}
         </div>
       ) : null}
 
       <ListToolbar
         q={typeof params.q === "string" ? params.q : ""}
         placeholder="Buscar por nome ou descrição da fila…"
-        activeCount={0}
+        activeCount={sla ? 1 : 0}
         clearHref="/filas"
-        showImageToggle={false}
-      />
+        right={<ColumnPicker />}
+      >
+        <FilterField label="SLA de solução" htmlFor="sla">
+          <select id="sla" name="sla" defaultValue={sla} className={inputClass}>
+            <option value="">Todos os prazos</option>
+            <option value="curto">Até 2 horas</option>
+            <option value="medio">De 2 a 8 horas</option>
+            <option value="longo">Acima de 8 horas</option>
+          </select>
+        </FilterField>
+      </ListToolbar>
 
-      <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto pr-1 xl:grid-cols-2">
-        {teams.map((team) => (
-          <Card key={team.id} className="p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="font-semibold text-slate-900">{team.name}</h2>
-                <p className="mt-1 text-sm text-slate-500">{team.description || "Sem descrição"}</p>
-                <p className="mt-2 text-xs text-slate-500">
-                  SLA base: resposta {formatMinutes(team.response_minutes)} · solução{" "}
-                  {formatMinutes(team.resolution_minutes)}
-                </p>
-              </div>
-              <ModalForm
-                label="Editar"
-                title="Editar fila"
-                description={team.name}
-                icon="editar"
-                variant="secondary"
-              >
-                <form action={updateTeamAction} className="space-y-3">
-                  <input type="hidden" name="team_id" value={team.id} />
-                  <TeamFields team={team} />
-                  <div className="flex justify-end pt-1">
-                    <button type="submit" className={buttonPrimary}>
-                      <Icon name="check" className="h-4 w-4" />
-                      Salvar fila
-                    </button>
-                  </div>
-                </form>
-              </ModalForm>
-            </div>
-          </Card>
-        ))}
-      </div>
+      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
+          <div>
+            <h2 className="font-semibold text-slate-900">Filas de atendimento</h2>
+            <p className="text-xs text-slate-500">
+              Prazos base usados no cálculo do SLA de cada chamado.
+            </p>
+          </div>
+        </div>
+        {teams.length ? (
+          <div className="table-scroll table-fill overflow-x-auto">
+            <table
+              data-columns-table
+              className="min-w-full divide-y divide-slate-200/70 text-sm [&_td]:border-r [&_td]:border-slate-100 [&_td:last-child]:border-r-0 [&_th]:border-r [&_th]:border-slate-100 [&_th:last-child]:border-r-0"
+            >
+              <thead>
+                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <th data-column="numero" data-sort="none" className="w-16 px-3 py-3 text-center">Nº</th>
+                  <th data-column="fila" className="px-5 py-3">Fila</th>
+                  <th data-column="descricao" className="px-3 py-3">Descrição</th>
+                  <th data-column="resposta" className="px-3 py-3">Resposta</th>
+                  <th data-column="solucao" className="px-3 py-3">Solução</th>
+                  <th data-column="acoes" className="px-5 py-3">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {teams.map((team) => (
+                  <tr
+                    key={team.id}
+                    data-edit-row
+                    className="cursor-pointer align-middle hover:bg-slate-50"
+                  >
+                    <td
+                      data-column="numero"
+                      data-row-number
+                      className="px-3 py-2 text-center text-xs text-slate-500 tabular-nums"
+                    />
+                    <td data-column="fila" className="px-5 py-2">
+                      <p className="font-medium text-slate-800">{team.name}</p>
+                    </td>
+                    <td data-column="descricao" className="px-3 py-2 text-slate-600">
+                      {team.description || "Sem descrição"}
+                    </td>
+                    <td data-column="resposta" className="px-3 py-2 text-center">
+                      <span className="inline-flex h-7 w-24 items-center justify-center whitespace-nowrap rounded-lg bg-sky-50 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">
+                        {formatMinutes(team.response_minutes)}
+                      </span>
+                    </td>
+                    <td data-column="solucao" className="px-3 py-2 text-center">
+                      <span className="inline-flex h-7 w-24 items-center justify-center whitespace-nowrap rounded-lg bg-indigo-50 text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200">
+                        {formatMinutes(team.resolution_minutes)}
+                      </span>
+                    </td>
+                    <td data-column="acoes" className="px-5 py-2">
+                      <div className="flex flex-row flex-nowrap items-center gap-1.5">
+                        <ModalForm
+                          label="Editar"
+                          title="Editar fila"
+                          description={team.name}
+                          icon="editar"
+                          variant="link"
+                          iconOnly
+                          triggerAttrs={{ "data-edit-trigger": "" }}
+                          triggerClassName="grid h-8 w-8 place-items-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 shadow-sm transition hover:border-sky-300 hover:bg-sky-100"
+                        >
+                          <form action={updateTeamAction} className="space-y-3">
+                            <input type="hidden" name="team_id" value={team.id} />
+                            <TeamFields team={team} />
+                            <div className="flex justify-end gap-2 pt-1">
+                              <ModalCancel />
+                              <button type="submit" className={buttonPrimary}>
+                                <Icon name="check" className="h-4 w-4" />
+                                Salvar fila
+                              </button>
+                            </div>
+                          </form>
+                        </ModalForm>
+                        <ConfirmAction
+                          action={deleteTeamAction}
+                          fields={{ team_id: team.id }}
+                          title="Excluir fila"
+                          description={team.name}
+                          warning="A fila e os prazos de SLA dela são removidos. Filas em uso por chamados, usuários ou categorias não podem ser excluídas."
+                          iconOnly
+                          triggerClassName="grid h-8 w-8 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 shadow-sm transition hover:border-rose-300 hover:bg-rose-100"
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="px-6 py-14 text-center">
+            <p className="text-sm font-semibold text-slate-700">Nenhuma fila cadastrada</p>
+            <p className="mt-1 text-sm text-slate-500">
+              Use o botão <span className="font-medium">Nova fila</span> para criar a primeira
+              fila com prazos de SLA.
+            </p>
+          </div>
+        )}
+      </Card>
 
       <Card className="mt-6 p-5 text-sm text-slate-600">
         <p className="font-semibold text-slate-800">Como o prazo é ajustado pela prioridade</p>

@@ -35,12 +35,6 @@ export default async function BackupPage({
       <PageHeader
         title="Banco de dados"
         subtitle="Exporte ou restaure o sistema completo, incluindo banco, histórico de logs, fotos, prints e vídeos anexados."
-        action={
-          <a href="/api/admin/backup/export" className={buttonPrimary} download>
-            <Icon name="relatorio" className="h-4 w-4" />
-            Exportar backup completo
-          </a>
-        }
       />
 
       {restored ? (
@@ -58,14 +52,14 @@ export default async function BackupPage({
         </div>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-6">
-          <h2 className="font-semibold text-slate-900">Conteúdo do banco atual</h2>
-          <p className="mt-1 text-sm text-slate-500">
+      <div className="grid items-stretch gap-3 lg:grid-cols-2">
+        <Card className="h-full p-4">
+          <h2 className="text-sm font-semibold text-slate-900">Conteúdo do banco atual</h2>
+          <p className="mt-1 text-xs text-slate-500">
             O arquivo exportado é um JSON com o banco SQLite completo — incluindo o histórico de
             logs (`activity_logs`) — e todos os uploads codificados.
           </p>
-          <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
+          <dl className="mt-3 divide-y divide-slate-100 border-t border-slate-100">
             {[
               ["Usuários", counts.users],
               ["Chamados", counts.tickets],
@@ -74,22 +68,24 @@ export default async function BackupPage({
               ["Eventos no log", counts.logs],
               ["Anexos no banco", counts.attachments],
               ["Arquivos de imagem/vídeo", uploadFiles],
+              ["Tamanho do banco em disco", `${(dbSize / 1024 / 1024).toFixed(2)} MB`],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-lg bg-slate-50 p-3">
-                <dt className="text-xs text-slate-500">{label}</dt>
-                <dd className="mt-1 text-xl font-semibold text-slate-900">{value}</dd>
+              <div key={label} className="flex items-center justify-between gap-3 px-1 py-1.5">
+                <dt className="truncate text-xs text-slate-600">{label}</dt>
+                <dd className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">
+                  {value}
+                </dd>
               </div>
             ))}
           </dl>
-          <p className="mt-4 text-xs text-slate-500">
-            Tamanho do banco em disco: {(dbSize / 1024 / 1024).toFixed(2)} MB. O backup inclui também
-            os arquivos de `data/uploads`.
+          <p className="mt-3 text-xs text-slate-500">
+            O backup inclui também os arquivos de `data/uploads`.
           </p>
         </Card>
 
-        <Card className="p-6">
-          <h2 className="font-semibold text-slate-900">Restaurar backup</h2>
-          <p className="mt-1 text-sm text-slate-500">
+        <Card className="flex h-full flex-col p-4">
+          <h2 className="text-sm font-semibold text-slate-900">Restaurar backup</h2>
+          <p className="mt-1 text-xs text-slate-500">
             Use apenas um arquivo exportado por este sistema. A restauração substitui o banco e os
             uploads atuais, inclusive usuários e chamados.
           </p>
@@ -97,7 +93,7 @@ export default async function BackupPage({
             action="/api/admin/backup/import"
             method="post"
             encType="multipart/form-data"
-            className="mt-5 space-y-4"
+            className="mt-3 space-y-3"
           >
             <div>
               <label className={labelClass} htmlFor="backup">
@@ -109,7 +105,7 @@ export default async function BackupPage({
                 type="file"
                 required
                 accept=".json,application/json"
-                className={`${inputClass} file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700`}
+                className={`${inputClass} file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-indigo-50 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 file:transition hover:file:bg-indigo-100 hover:file:text-indigo-800`}
               />
             </div>
             <label className="flex items-start gap-2 text-xs text-slate-600">
@@ -125,12 +121,22 @@ export default async function BackupPage({
               Restaurar banco e arquivos
             </button>
           </form>
+
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            <a href="/api/admin/backup/export" className={`${buttonPrimary} w-full`} download>
+              <Icon name="relatorio" className="h-4 w-4" />
+              Exportar backup completo
+            </a>
+            <p className="mt-2 text-xs text-slate-500">
+              Baixa um JSON com o banco, o log geral e os uploads atuais.
+            </p>
+          </div>
         </Card>
       </div>
 
-      <Card className="mt-4 p-5">
+      <Card className="mt-3 p-4">
         <h2 className="text-sm font-semibold text-slate-900">Como funciona</h2>
-        <ul className="mt-2 space-y-1 text-sm text-slate-600">
+        <ul className="mt-2 space-y-0.5 text-xs text-slate-600">
           <li>• A exportação faz um checkpoint do WAL e salva o banco inteiro, com o log geral.</li>
           <li>• A importação restaura o banco e confere se o histórico de logs está presente.</li>
           <li>• Fotos de usuários/equipamentos/insumos, prints e vídeos vão junto no mesmo arquivo.</li>

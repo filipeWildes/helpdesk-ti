@@ -14,12 +14,12 @@ export default async function LoginPage() {
         <div className="absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-sky-500/10 blur-3xl" />
 
         <div className="relative flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-lg bg-indigo-500 text-sm font-bold">
-            TI
+          <span className="flex h-11 items-center bg-white px-2">
+            <img src="/brand/dbs-logo.png" alt="DBS" className="h-5 w-auto" />
           </span>
           <div className="leading-tight">
-            <p className="font-semibold">HelpDesk TI</p>
-            <p className="text-xs text-slate-400">Gestão de suporte técnico</p>
+            <p className="font-semibold">DBS - Helpdesk</p>
+            <p className="text-xs text-slate-400">Gestão de suporte, equipamentos e insumos</p>
           </div>
         </div>
 
@@ -52,12 +52,12 @@ export default async function LoginPage() {
       <section className="flex items-center justify-center bg-slate-100 px-5 py-12">
         <div className="w-full max-w-md">
           <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <span className="grid h-10 w-10 place-items-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
-              TI
+            <span className="flex h-11 items-center bg-white px-2 ring-1 ring-slate-200">
+              <img src="/brand/dbs-logo.png" alt="DBS" className="h-5 w-auto" />
             </span>
             <div className="leading-tight">
-              <p className="font-semibold text-slate-900">HelpDesk TI</p>
-              <p className="text-xs text-slate-500">Gestão de suporte técnico</p>
+              <p className="font-semibold text-slate-900">DBS - Helpdesk</p>
+              <p className="text-xs text-slate-500">Gestão de suporte, equipamentos e insumos</p>
             </div>
           </div>
 

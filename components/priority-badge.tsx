@@ -7,7 +7,7 @@ const badgeBase =
  * Prioridade é um item configurável do formulário: o rótulo vem do banco e a cor
  * acompanha o multiplicador de prazo (quanto menor, mais urgente).
  */
-export function PriorityBadge({ priority }: { priority: string }) {
+export function PriorityBadge({ priority, className = "" }: { priority: string; className?: string }) {
   const option = findFormOption("prioridade", priority);
   const factor = option?.factor ?? 1;
   const tone =
@@ -19,5 +19,7 @@ export function PriorityBadge({ priority }: { priority: string }) {
           ? "bg-sky-50 text-sky-700 ring-sky-200"
           : "bg-slate-100 text-slate-600 ring-slate-200";
 
-  return <span className={`${badgeBase} ${tone}`}>{option?.name ?? priority}</span>;
+  return (
+    <span className={`${badgeBase} ${tone} ${className}`.trim()}>{option?.name ?? priority}</span>
+  );
 }

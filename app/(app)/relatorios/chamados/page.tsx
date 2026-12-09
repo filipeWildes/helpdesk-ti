@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
+import { branchScope } from "@/lib/branch-scope";
 import { getReport, type Breakdown } from "@/lib/queries";
-import { formatMinutes, type TicketListItem } from "@/lib/types";
+import { type TicketListItem } from "@/lib/types";
 import {
   Card,
   PageHeader,
-  StatCard,
   buttonSecondary,
   buttonSuccess,
   inputClass,
@@ -59,24 +59,27 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireAdmin();
+  const user = await requireStaff();
   const params = await searchParams;
   const requested = Number(params.dias ?? 30);
   const days = PERIODS.some((period) => period.value === requested) ? requested : 30;
-  const report = getReport(days);
+  // Técnico: apenas os chamados das filiais pelas quais responde.
+  const scope = branchScope(user);
+  const report = getReport(days, scope ? { branchIds: scope } : undefined);
   const periodLabel = PERIODS.find((period) => period.value === days)?.label ?? "";
 
   return (
     <>
       <PageHeader
         title="Relatórios"
-        subtitle={`Indicadores de atendimento · ${periodLabel.toLowerCase()}`}
+        subtitle={`Indicadores de atendimento${scope ? " da sua filial" : ""} · ${periodLabel.toLowerCase()}`}
         action={
           <div className="flex flex-wrap gap-2">
-            <Link href={`/relatorios/chamados/exportar?dias=${days}`} className={buttonSuccess}>
+            {/* Link do Next trata a resposta do CSV como página e trava o próximo download. */}
+            <a href={`/relatorios/chamados/exportar?dias=${days}`} download className={buttonSuccess}>
               <Icon name="relatorio" className="h-4 w-4" />
               Baixar CSV
-            </Link>
+            </a>
             <Link href="/relatorios" className={buttonSecondary}>
               <Icon name="voltar" className="h-4 w-4" />
               Relatórios
@@ -114,38 +117,7 @@ export default async function ReportsPage({
         </form>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Chamados no período"
-          value={report.total}
-          hint={`${report.open} em aberto · ${report.resolved} resolvidos ou fechados`}
-          icon="chamados"
-          tone="sky"
-        />
-        <StatCard
-          label="Cumprimento de SLA"
-          value={`${report.compliance}%`}
-          hint={`${report.breachedOpen} em aberto com prazo violado`}
-          icon="check"
-          tone={report.compliance >= 80 ? "emerald" : "amber"}
-        />
-        <StatCard
-          label="Tempo médio de resposta"
-          value={formatMinutes(report.avgFirstResponse ?? 0)}
-          hint="Da abertura até a primeira resposta da equipe"
-          icon="relogio"
-          tone="indigo"
-        />
-        <StatCard
-          label="Tempo médio de solução"
-          value={formatMinutes(report.avgResolution ?? 0)}
-          hint="Da abertura até a resolução"
-          icon="relogio"
-          tone="slate"
-        />
-      </div>
-
-      <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <BreakdownTable title="Por status" items={report.byStatus} />
         <BreakdownTable title="Por prioridade" items={report.byPriority} />
         <BreakdownTable title="Por categoria" items={report.byCategory} />
@@ -162,16 +134,17 @@ export default async function ReportsPage({
             <h2 className="font-semibold text-slate-900">Últimos chamados do período</h2>
             <p className="text-xs text-slate-500">Prévia das 8 aberturas mais recentes.</p>
           </div>
-          <Link
+          <a
             href={`/relatorios/chamados/exportar?dias=${days}`}
+            download
             className="text-xs font-semibold text-indigo-600 hover:text-indigo-500"
           >
             Exportar lista completa
-          </Link>
+          </a>
         </div>
         {report.tickets.length ? (
           <div className="table-scroll overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+            <table data-columns-table className="min-w-full divide-y divide-slate-200 text-sm">
               <thead>
                 <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <th className="px-5 py-3">Chamado</th>

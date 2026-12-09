@@ -2,8 +2,11 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { saveTableColumnLayoutAction } from "@/lib/controllers/dashboard";
+import { COLUMN_LAYOUT_EVENT, FIXED_COLUMN_KEYS } from "./table-column-resize";
 import { Icon } from "./icons";
-import { ImageVisibilityToggle } from "./image-visibility";
+import { ModalCancel } from "./modal-form";
 import { buttonPrimary, buttonSecondary, inputClass, labelClass } from "./ui";
 
 function Dialog({
@@ -28,22 +31,19 @@ function Dialog({
   return (
     <div
       role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm"
     >
-      <div role="dialog" aria-modal="true" aria-label={title} className="my-8 w-full max-w-3xl rounded-xl border border-slate-200 bg-white shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label={title} className="modal-panel my-auto flex max-h-[calc(100dvh-4rem)] w-full max-w-2xl flex-col overflow-hidden whitespace-normal rounded-xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
             {description ? <p className="mt-1 text-sm text-slate-500">{description}</p> : null}
           </div>
-          <button type="button" onClick={onClose} aria-label="Fechar" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <button type="button" onClick={onClose} aria-label="Fechar" title="Fechar" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
             <Icon name="fechar" className="h-4 w-4" />
           </button>
         </div>
-        <div className="px-6 py-5">{children}</div>
+        <div className="modal-scroll min-h-0 flex-1 px-6 py-5">{children}</div>
       </div>
     </div>
   );
@@ -60,7 +60,6 @@ export function ListToolbar({
   clearHref,
   children,
   right,
-  showImageToggle = true,
 }: {
   q: string;
   placeholder?: string;
@@ -68,13 +67,12 @@ export function ListToolbar({
   clearHref: string;
   children?: ReactNode;
   right?: ReactNode;
-  showImageToggle?: boolean;
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   return (
     <>
-      <div className="list-toolbar mb-5 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+      <div className="list-toolbar mb-5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
         <form method="get" className="flex flex-wrap items-center gap-2">
           <div className="search-field relative min-w-[14rem] flex-1">
             <Icon name="busca" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -107,7 +105,6 @@ export function ListToolbar({
             </Link>
           ) : null}
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {showImageToggle ? <ImageVisibilityToggle /> : null}
             {right}
           </div>
         </form>
@@ -127,9 +124,7 @@ export function ListToolbar({
                 Limpar filtros
               </Link>
               <div className="flex gap-2">
-                <button type="button" onClick={() => setFiltersOpen(false)} className={buttonSecondary}>
-                  Cancelar
-                </button>
+                <ModalCancel onClose={() => setFiltersOpen(false)} />
                 <button type="submit" className={buttonPrimary}>
                   <Icon name="check" className="h-4 w-4" />
                   Aplicar filtros
@@ -143,7 +138,7 @@ export function ListToolbar({
   );
 }
 
-interface ColumnOption {
+export interface ColumnOption {
   key: string;
   label: string;
 }
@@ -151,133 +146,204 @@ interface ColumnOption {
 interface ColumnState {
   order: string[];
   hidden: string[];
+  /** Colunas fixas liberadas pelo usuário: entram na ordem normal e podem ser ocultadas. */
+  unlocked: string[];
+  /** Colunas comuns bloqueadas: sempre visíveis e presas na posição. */
+  locked: string[];
+}
+
+function headerKey(cell: HTMLTableCellElement, index: number): string {
+  return cell.dataset.column?.trim() || `col-${index}`;
+}
+
+/** Texto do título sem a alça de largura nem o indicador de ordenação. */
+function headerLabel(cell: HTMLTableCellElement): string {
+  const copy = cell.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll("[data-col-resize], .sort-indicator").forEach((node) => node.remove());
+  return (copy.textContent ?? "").replace(/[↕↑↓]/g, "").trim();
 }
 
 /**
- * Editor de colunas por lista: arraste para ordenar e clique para esmaecer/ocultar.
- * A preferência fica no navegador e é aplicada às tabelas marcadas com data-columns-table.
+ * Editor de colunas por lista: arraste para reordenar e clique para ocultar. A ordem e as
+ * colunas ocultas ficam salvas no banco para o usuário atual, na mesma configuração que
+ * o arraste dos títulos da tabela usa.
  */
-export function ColumnPicker({
-  columns,
-  storageKey,
-}: {
-  columns: ColumnOption[];
-  storageKey: string;
-}) {
+export function ColumnPicker({ columns = [] }: { columns?: ColumnOption[] }) {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [options, setOptions] = useState<ColumnOption[]>(columns);
   const [state, setState] = useState<ColumnState>({
     order: columns.map((column) => column.key),
     hidden: [],
+    unlocked: [],
+    locked: [],
   });
   const dragging = useRef<string | null>(null);
 
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(`helpdesk.columns.${storageKey}`);
-      if (!stored) return;
-      const parsed = JSON.parse(stored) as Partial<ColumnState>;
-      const valid = new Set(columns.map((column) => column.key));
-      const order = (parsed.order ?? []).filter((key) => valid.has(key));
-      for (const column of columns) if (!order.includes(column.key)) order.push(column.key);
-      setState({ order, hidden: (parsed.hidden ?? []).filter((key) => valid.has(key)) });
-    } catch {
-      // Preferência inválida: mantém a ordem padrão.
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storageKey]);
+  /** Lê a ordem aplicada na tabela no momento de abrir, então o editor nunca diverge. */
+  function openEditor() {
+    const nextOptions: ColumnOption[] = [...columns];
+    const order: string[] = [];
+    const hidden: string[] = [];
+    const table = document.querySelector<HTMLTableElement>("main table[data-columns-table]");
+    const head = table?.tHead?.rows[0];
+    // Colunas fixas que estão desbloqueadas nesta lista (marcadas na própria tabela).
+    const unlocked = (table?.dataset.unlocked ?? "").split(/\s+/).filter(Boolean);
+    const locked = (table?.dataset.locked ?? "").split(/\s+/).filter(Boolean);
 
-  useEffect(() => {
-    const apply = () => {
-      const tables = document.querySelectorAll<HTMLTableElement>("table[data-columns-table]");
-      tables.forEach((table) => {
-        table.querySelectorAll<HTMLElement>("tr").forEach((row) => {
-          const cells = new Map<string, HTMLElement>();
-          row.querySelectorAll<HTMLElement>(":scope > [data-column]").forEach((cell) => {
-            const key = cell.dataset.column;
-            if (key) cells.set(key, cell);
-          });
-          for (const [key, cell] of cells) {
-            cell.style.display = state.hidden.includes(key) ? "none" : "";
-          }
-          const ordered = state.order.map((key) => cells.get(key)).filter(Boolean) as HTMLElement[];
-          if (ordered.length > 1) {
-            const marker = document.createComment("columns");
-            ordered[0].before(marker);
-            ordered.forEach((cell) => marker.before(cell));
-            marker.remove();
-          }
-        });
+    if (head) {
+      Array.from(head.cells).forEach((cell, index) => {
+        const key = headerKey(cell, index);
+        if (!nextOptions.some((option) => option.key === key)) {
+          nextOptions.push({ key, label: headerLabel(cell) || key });
+        }
+        order.push(key);
+        if (getComputedStyle(cell).display === "none") {
+          hidden.push(key);
+        }
       });
-    };
-
-    apply();
-    try {
-      window.localStorage.setItem(`helpdesk.columns.${storageKey}`, JSON.stringify(state));
-    } catch {
-      // Sem armazenamento local: a alteração vale só nesta página.
     }
+    for (const column of columns) if (!order.includes(column.key)) order.push(column.key);
 
-  }, [state, storageKey]);
+    setOptions(nextOptions);
+    setState({ order, hidden, unlocked, locked });
+    setOpen(true);
+  }
+
+  /** Aplica na tabela e salva a configuração do usuário para esta lista. */
+  function commit(chosen: ColumnState) {
+    // Só as colunas fixas ainda bloqueadas ficam fora da lista de ocultas.
+    const unlocked = chosen.unlocked.filter((key) => FIXED_COLUMN_KEYS.has(key));
+    // Nº e Ações não entram na lista de bloqueadas comuns: a trava delas é o desbloqueio.
+    const locked = chosen.locked.filter((key) => !FIXED_COLUMN_KEYS.has(key));
+    const next: ColumnState = {
+      ...chosen,
+      unlocked,
+      locked,
+      hidden: chosen.hidden.filter(
+        (key) =>
+          !locked.includes(key) &&
+          (!FIXED_COLUMN_KEYS.has(key) || unlocked.includes(key)),
+      ),
+    };
+    setState(next);
+    const tableKey = `${pathname}#0`;
+    window.dispatchEvent(
+      new CustomEvent(COLUMN_LAYOUT_EVENT, {
+        detail: {
+          tableKey,
+          order: next.order,
+          hidden: next.hidden,
+          unlocked: next.unlocked,
+          locked: next.locked,
+        },
+      }),
+    );
+    void saveTableColumnLayoutAction({
+      tableKey,
+      order: next.order,
+      hidden: next.hidden,
+      unlocked: next.unlocked,
+      locked: next.locked,
+    }).catch(() => {
+      // Falha ao salvar: a configuração continua aplicada nesta sessão.
+    });
+  }
+
+  /** Presa: coluna fixa ainda bloqueada ou coluna comum marcada como bloqueada. */
+  function isPinned(key: string) {
+    return (
+      (FIXED_COLUMN_KEYS.has(key) && !state.unlocked.includes(key)) ||
+      state.locked.includes(key)
+    );
+  }
 
   function toggle(key: string) {
-    setState((current) => ({
-      ...current,
-      hidden: current.hidden.includes(key)
-        ? current.hidden.filter((item) => item !== key)
-        : [...current.hidden, key],
-    }));
+    if (isPinned(key)) return;
+    commit({
+      ...state,
+      hidden: state.hidden.includes(key)
+        ? state.hidden.filter((item) => item !== key)
+        : [...state.hidden, key],
+    });
+  }
+
+  /**
+   * Bloqueia ou desbloqueia a coluna. Fixa: bloqueada fica presa à borda e sempre
+   * visível; desbloqueada entra na ordem normal. Comum: bloqueada fica sempre
+   * visível e não pode ser movida; desbloqueada volta ao comportamento normal.
+   */
+  function toggleLock(key: string) {
+    if (FIXED_COLUMN_KEYS.has(key)) {
+      const unlocked = state.unlocked.includes(key)
+        ? state.unlocked.filter((item) => item !== key)
+        : [...state.unlocked, key];
+      const hidden = unlocked.includes(key)
+        ? state.hidden
+        : state.hidden.filter((item) => item !== key);
+      commit({ ...state, unlocked, hidden });
+      return;
+    }
+    const locked = state.locked.includes(key)
+      ? state.locked.filter((item) => item !== key)
+      : [...state.locked, key];
+    commit({
+      ...state,
+      locked,
+      hidden: locked.includes(key)
+        ? state.hidden.filter((item) => item !== key)
+        : state.hidden,
+    });
   }
 
   function move(key: string, direction: -1 | 1) {
-    setState((current) => {
-      const index = current.order.indexOf(key);
-      const target = index + direction;
-      if (index < 0 || target < 0 || target >= current.order.length) return current;
-      const order = [...current.order];
-      const [moved] = order.splice(index, 1);
-      order.splice(target, 0, moved);
-      return { ...current, order };
-    });
+    if (isPinned(key)) return;
+    const index = state.order.indexOf(key);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= state.order.length) return;
+    const order = [...state.order];
+    const [moved] = order.splice(index, 1);
+    order.splice(target, 0, moved);
+    commit({ ...state, order });
   }
 
   function drop(targetKey: string) {
     const fromKey = dragging.current;
     dragging.current = null;
-    if (!fromKey || fromKey === targetKey) return;
-    setState((current) => {
-      const order = [...current.order];
-      const from = order.indexOf(fromKey);
-      const to = order.indexOf(targetKey);
-      if (from < 0 || to < 0) return current;
-      const [moved] = order.splice(from, 1);
-      order.splice(to, 0, moved);
-      return { ...current, order };
-    });
+    if (!fromKey || fromKey === targetKey || isPinned(targetKey)) return;
+    const order = [...state.order];
+    const from = order.indexOf(fromKey);
+    const to = order.indexOf(targetKey);
+    if (from < 0 || to < 0) return;
+    const [moved] = order.splice(from, 1);
+    order.splice(to, 0, moved);
+    commit({ ...state, order });
   }
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={buttonSecondary}>
+      <button type="button" onClick={openEditor} className={buttonSecondary}>
         <Icon name="editar" className="h-4 w-4" />
         Colunas
       </button>
       {open ? (
         <Dialog
-          title="Colunas em exibição"
-          description="Arraste para reordenar. Clique em uma coluna para esmaecê-la e ocultá-la da lista."
+          title="Configuração de colunas"
+          description="Arraste as linhas para reordenar aqui dentro. Clique em uma coluna para esmaecê-la e ocultá-la. Use Bloquear/Desbloquear em qualquer coluna: bloqueada, ela fica sempre visível e presa na posição; desbloqueada, entra na ordem normal e pode ser movida e ocultada. Nº e Ações já vêm bloqueadas e presas às pontas. Para mudar a largura, arraste a linha que separa os títulos na própria tabela. A configuração fica salva para o seu usuário."
           onClose={() => setOpen(false)}
         >
           <ul className="divide-y divide-slate-200">
             {state.order.map((key) => {
-              const column = columns.find((item) => item.key === key);
+              const column = options.find((item) => item.key === key);
               if (!column) return null;
               const hidden = state.hidden.includes(key);
+              const pinned = isPinned(key);
               return (
                 <li
                   key={key}
-                  draggable
+                  draggable={!pinned}
                   onDragStart={() => {
-                    dragging.current = key;
+                    dragging.current = pinned ? null : key;
                   }}
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={(event) => {
@@ -288,24 +354,50 @@ export function ColumnPicker({
                     hidden ? "opacity-40" : ""
                   }`}
                 >
-                  <span className="cursor-grab px-1 text-slate-400" aria-hidden="true">
+                  <span className="px-1 text-slate-400" aria-hidden="true">
                     ⠿
                   </span>
                   <span className="flex-1 text-sm font-medium text-slate-700">{column.label}</span>
-                  <button type="button" onClick={() => move(key, -1)} className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50" aria-label={`Mover ${column.label} para cima`}>
+                  <button type="button" disabled={pinned} onClick={() => move(key, -1)} className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label={`Mover ${column.label} para cima`}>
                     ↑
                   </button>
-                  <button type="button" onClick={() => move(key, 1)} className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50" aria-label={`Mover ${column.label} para baixo`}>
+                  <button type="button" disabled={pinned} onClick={() => move(key, 1)} className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label={`Mover ${column.label} para baixo`}>
                     ↓
                   </button>
-                  <button type="button" onClick={() => toggle(key)} className="rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                    {hidden ? "Mostrar" : "Ocultar"}
+                  {pinned ? (
+                    <span
+                      title="Bloqueada: sempre visível e na mesma posição"
+                      className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-500"
+                    >
+                      {FIXED_COLUMN_KEYS.has(key) ? "Fixa" : "Bloqueada"}
+                    </span>
+                  ) : (
+                    <button type="button" onClick={() => toggle(key)} className="rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      {hidden ? "Mostrar" : "Ocultar"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => toggleLock(key)}
+                    title={
+                      pinned
+                        ? "Desbloquear: a coluna entra na ordem normal e pode ser movida e ocultada"
+                        : "Bloquear: a coluna fica sempre visível e presa na posição"
+                    }
+                    className={`rounded border px-2 py-1 text-xs font-medium ${
+                      pinned
+                        ? "border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                        : "border-slate-200 text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {pinned ? "Desbloquear" : "Bloquear"}
                   </button>
                 </li>
               );
             })}
           </ul>
-          <div className="mt-4 flex justify-end">
+          <div className="mt-4 flex justify-end gap-2">
+            <ModalCancel onClose={() => setOpen(false)} />
             <button type="button" onClick={() => setOpen(false)} className={buttonPrimary}>
               Concluir
             </button>
