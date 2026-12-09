@@ -1,8 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { requireAdmin } from "@/lib/auth";
-import { dataDirectory, databaseFile, getDb } from "@/lib/db";
 import {
+  dataDirectory,
+  databaseFile,
+  databaseOrigin,
+  getDb,
+  schemaVersion as readSchemaVersion,
+} from "@/lib/db";
+import {
+  blobStoreId as readBlobStoreId,
   blobStoreUrl,
   blobToken,
   connectionSource,
@@ -39,11 +46,9 @@ export default async function BackupPage({
   const token = tursoToken();
   const blob = blobToken();
   const blobUrl = blobStoreUrl();
+  const blobStore = readBlobStoreId();
   const db = getDb();
-  const schemaVersion = Number(
-    (db.prepare("PRAGMA user_version").get() as { user_version: number } | undefined)
-      ?.user_version ?? 0,
-  );
+  const schemaVersion = readSchemaVersion(db);
   const counts = {
     users: (db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n,
     tickets: (db.prepare("SELECT COUNT(*) AS n FROM tickets").get() as { n: number }).n,
@@ -103,6 +108,11 @@ export default async function BackupPage({
           Endereço do Blob Store inválido. Use o formato
           {" "}
           <code>https://xxxx.public.blob.vercel-storage.com</code>.
+        </div>
+      ) : null}
+      {error === "blob-store" ? (
+        <div className="alert-inline alert-inline-error">
+          Identificador do Blob Store inválido. Ele começa com <code>store_</code>.
         </div>
       ) : null}
 
@@ -223,7 +233,8 @@ export default async function BackupPage({
             <div className="flex items-center justify-between gap-3 px-1 py-1.5">
               <dt className="text-slate-600">Banco em uso agora</dt>
               <dd className="shrink-0 font-semibold text-slate-900">
-                SQLite local (schema {schemaVersion})
+                {databaseOrigin() === "turso" ? "Turso (nuvem)" : "SQLite local"} (schema{" "}
+                {schemaVersion})
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3 px-1 py-1.5">
@@ -293,6 +304,22 @@ export default async function BackupPage({
               </p>
             </div>
             <div>
+              <label className={labelClass} htmlFor="blob_store_id">
+                Identificador do Blob Store
+              </label>
+              <input
+                id="blob_store_id"
+                name="blob_store_id"
+                defaultValue={blobStore}
+                placeholder="store_xxxxxxxxxxxx"
+                className={`${inputClass} font-mono text-xs`}
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                É o nome do Blob Store no painel da Vercel. Não é segredo e não envia
+                arquivo: serve só para conferir qual loja está conectada.
+              </p>
+            </div>
+            <div>
               <label className={labelClass} htmlFor="blob_token">
                 Token de gravação do Vercel Blob
               </label>
@@ -311,7 +338,7 @@ export default async function BackupPage({
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
-              {url || token || blob || blobUrl ? (
+              {url || token || blob || blobUrl || blobStore ? (
                 <button
                   type="submit"
                   formAction={clearDatabaseConnectionAction}
@@ -344,6 +371,12 @@ export default async function BackupPage({
               <dt className="text-slate-600">Endereço do Blob Store</dt>
               <dd className="min-w-0 truncate font-mono text-[11px] text-slate-900">
                 {displayUrl(blobUrl) || "—"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-1 py-1.5">
+              <dt className="text-slate-600">Blob Store</dt>
+              <dd className="min-w-0 truncate font-mono text-[11px] text-slate-900">
+                {blobStore || "—"}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3 px-1 py-1.5">

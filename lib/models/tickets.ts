@@ -21,7 +21,11 @@ const TICKET_SELECT = `
          s.name AS sector_name,
          br.name AS branch_name,
          del.name AS deleted_by_name,
-         (SELECT '/uploads/' || ta.stored_name FROM ticket_attachments ta
+         (SELECT CASE WHEN ta.stored_name LIKE 'http%'
+                        OR ta.stored_name LIKE '/uploads/%'
+                      THEN ta.stored_name
+                      ELSE '/uploads/' || ta.stored_name END
+            FROM ticket_attachments ta
            WHERE ta.ticket_id = t.id AND ta.mime_type LIKE 'image/%'
            ORDER BY ta.id LIMIT 1) AS attachment_path,
          (SELECT ta.file_name FROM ticket_attachments ta

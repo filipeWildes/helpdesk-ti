@@ -1168,6 +1168,30 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 152 — Fotos e anexos no Vercel Blob (falta só o token de gravação)
+
+- **`@vercel/blob` 2.9.0** instalado. `lib/uploads.ts` agora grava o arquivo no Blob Store quando existe token de gravação (`BLOB_READ_WRITE_TOKEN` no ambiente ou o token salvo na tela) e, sem token, continua gravando em `data/uploads` como antes. A pasta usada no Blob é `helpdesk/`.
+- **Caminho público**: `stored_name` passa a guardar o caminho de uso — `/uploads/<arquivo>` na máquina local ou a URL do Blob em produção. `uploadPublicPath()` (em `lib/types.ts`) monta o link nas telas de chamado, confirmação e prévia de e-mail; a consulta do chamado e o envio pelo Microsoft Graph entendem os dois formatos; `removeUpload` apaga no Blob com `del`, sem travar a edição do cadastro.
+- **Tela Banco de dados**: campo **Identificador do Blob Store** (`store_…`) e a linha **Blob Store** no quadro **O que muda na Vercel**; o valor `store_iUZpH4GSzzCD7rgf` ficou salvo em `data/db-connection.json`.
+- **O que falta**: o identificador `store_…` não envia arquivo. O envio precisa do token de gravação `vercel_blob_rw_…`, criado no painel do Blob Store (aba **Tokens**). Sem ele, na Vercel o envio de fotos e anexos continua falhando, porque não há disco.
+- **Teste**: com o token vazio, um anexo de teste foi gravado em `data/uploads`, recebeu o caminho `/uploads/<uuid>.pdf` e foi apagado; `npx tsc --noEmit` e `npx next build` sem erro. O envio real ao Blob não foi testado (sem token).
+
+### Rodada 151 — Erro do login na Vercel reproduzido e motivo agora no formulário
+
+- **Reprodução**: o POST do formulário do site publicado (`https://dbs-helpdesk.vercel.app/login`) devolveu **500** com o mesmo `digest` da tela de erro. Em produção o texto do erro não chega ao navegador: ele fica nos logs da Vercel.
+- **Mensagem no formulário**: `loginAction` agora captura a falha do banco e devolve **Banco de dados indisponível: <motivo>** em vez de derrubar a ação. Com uma URL inválida de teste, a resposta foi `Banco de dados indisponível: Hrana(Api("status=404 Not Found, body=Host not found"))`.
+- **O que isso indica**: o site publicado ainda não está usando o banco na nuvem (versão anterior à Rodada 150 ou sem `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` no projeto). Depois de publicar esta versão, o próprio formulário mostra o motivo se algo continuar faltando.
+- Validação: `npx tsc --noEmit` e `npx next build` sem erro.
+
+### Rodada 150 — Login na Vercel: o sistema passou a usar o Turso quando há variáveis de ambiente
+
+- **Causa do erro no site publicado** (`db-helpdesk.vercel.app/login` → “A server error occurred”): a Vercel não guarda disco. O sistema abria o arquivo `data/helpdesk.db` com o `node:sqlite`, que não existe no servidor, e a ação do login quebrava ao consultar o usuário.
+- **Escolha do banco em `lib/db.ts`**: com `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` no ambiente, o sistema abre o banco na nuvem com o cliente `libsql` — que tem a mesma API síncrona do `node:sqlite` (`prepare`, `get`, `all`, `run`, `exec`), então nenhuma outra camada mudou. Sem as duas variáveis, continua no SQLite em arquivo (máquina local). Na Vercel, sem elas, a mensagem de erro diz exatamente o que falta.
+- **Versão do schema**: o Turso recusa `PRAGMA user_version = N` (“SQL not allowed statement”). A versão passou a ficar também na tabela `schema_version` (`schemaVersion()` e `markSchemaVersion()` em `lib/db.ts`); vale a maior das duas. A tela Banco de dados e o **Testar conexão** leem a tabela, e o quadro **Banco em uso agora** mostra **Turso (nuvem)** ou **SQLite local**.
+- **Migração aplicada no Turso**: 40 → 49 dentro de uma transação, com cópia de segurança lógica antes (`data/turso-safety-2026-12-09T12-03-35-520Z.json`, 40 tabelas, 337 KB). Os 30 usuários continuam lá e a tabela `dashboard_blocks` foi criada (97 linhas de layout).
+- **Testes reais**: uma segunda instância com as variáveis do Turso (porta 3002) respondeu 200 em `/login`, `/chamados` e `/admin/backup` com uma sessão gravada no banco da nuvem — o caminho completo do login (usuário, senha gravada, sessão) funciona contra o Turso. A instância da 3001, sem as variáveis, continua no SQLite local (schema 49). `npx tsc --noEmit` e `npx next build` sem erro.
+- **O que falta para o site publicado**: publicar esta versão de novo na Vercel e conferir que o projeto tem `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` (a integração do Turso injeta as duas). O token de gravação do Blob (`BLOB_READ_WRITE_TOKEN`) continua pendente, então o envio de fotos e anexos ainda não funciona na nuvem.
+
 ### Rodada 149 — Endereço do Blob Store salvo na tela Banco de dados
 
 - **Endereço público do Blob Store** informado pela Vercel (`https://iuzph4gszzcd7rgf.public.blob.vercel-storage.com`) gravado no `data/db-connection.json`, no campo `blobUrl`, e lido por `blobStoreUrl()` (a variável `BLOB_STORE_URL`, quando existir, vence o arquivo). O endereço não é segredo: ele aparece antes do nome de cada arquivo.

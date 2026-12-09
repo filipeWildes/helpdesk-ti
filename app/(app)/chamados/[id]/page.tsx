@@ -37,6 +37,7 @@ import {
   formatFileSize,
   formatRelative,
   ticketCode,
+  uploadPublicPath,
 } from "@/lib/types";
 import { Icon } from "@/components/icons";
 import { BackLink } from "@/components/back-link";
@@ -393,7 +394,7 @@ export default async function TicketDetailPage({
                 </p>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   {attachments.map((attachment) => {
-                    const href = `/uploads/${attachment.stored_name}`;
+                    const href = uploadPublicPath(attachment.stored_name);
                     const kind = attachmentKind(attachment.mime_type);
                     return (
                       <div

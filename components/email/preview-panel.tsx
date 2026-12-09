@@ -17,7 +17,7 @@ import { Icon } from "@/components/icons";
 import { EntityPhoto } from "@/components/images";
 import { ModalCancel, ModalForm } from "@/components/modal-form";
 import { buttonPrimary, buttonSecondary, inputClass, labelClass } from "@/components/ui";
-import { formatDateTime, supplyUnitLabel } from "@/lib/types";
+import { formatDateTime, supplyUnitLabel, uploadPublicPath } from "@/lib/types";
 import { EmailBodyEditor } from "./rich-editor";
 import { PendingSubmit } from "./pending-submit";
 
@@ -184,7 +184,7 @@ export function EmailPreviewPanel({
             {message.attachments.map((attachment) => (
               <li key={attachment.id}>
                 <a
-                  href={`/uploads/${attachment.stored_name}`}
+                  href={uploadPublicPath(attachment.stored_name)}
                   download={attachment.file_name}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
                 >

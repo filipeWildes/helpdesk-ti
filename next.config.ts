@@ -30,6 +30,8 @@ const allowedDevOrigins = Array.from(new Set([...LAN_DEV_ORIGINS, ...extraDevOri
 const nextConfig: NextConfig = {
   devIndicators: false,
   allowedDevOrigins,
+  // O cliente do Turso carrega um binário nativo: fica fora do empacotamento.
+  serverExternalPackages: ["libsql"],
   experimental: {
     serverActions: {
       // O formulário aceita vários anexos de até 25 MB, incluindo vídeos.

@@ -591,6 +591,17 @@ export function attachmentKind(mimeType: string): "image" | "video" | "document"
   return "document";
 }
 
+/**
+ * Caminho público de um arquivo guardado. Arquivos novos na nuvem ficam com a URL do
+ * Vercel Blob gravada em `stored_name`; os antigos e os da máquina local continuam
+ * como `/uploads/<nome>`. A função é usada também no navegador, por isso não lê disco.
+ */
+export function uploadPublicPath(storedName: string): string {
+  if (/^https:\/\//i.test(storedName)) return storedName;
+  if (storedName.startsWith("/uploads/")) return storedName;
+  return `/uploads/${storedName}`;
+}
+
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;

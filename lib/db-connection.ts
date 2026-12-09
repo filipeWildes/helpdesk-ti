@@ -23,6 +23,7 @@ export interface ConnectionConfig {
   token: string;
   blobToken: string;
   blobUrl: string;
+  blobStoreId: string;
 }
 
 export type ConnectionSource = "ambiente" | "arquivo" | "nenhuma";
@@ -40,6 +41,7 @@ function readFileConfig(): Partial<ConnectionConfig> {
       token: text(data.token),
       blobToken: text(data.blobToken),
       blobUrl: text(data.blobUrl),
+      blobStoreId: text(data.blobStoreId),
     };
   } catch {
     return {};
@@ -67,6 +69,11 @@ export function blobToken(): string {
  */
 export function blobStoreUrl(): string {
   return (process.env.BLOB_STORE_URL ?? "").trim() || readFileConfig().blobUrl || "";
+}
+
+/** Identificador do Blob Store na Vercel (`store_…`). Não é segredo e não envia arquivo. */
+export function blobStoreId(): string {
+  return readFileConfig().blobStoreId || "";
 }
 
 /** De onde veio cada credencial, para a tela explicar o que está valendo. */
@@ -112,6 +119,7 @@ export function saveConnection(input: Partial<ConnectionConfig>): void {
     token: (input.token ?? "").trim() || current.token || "",
     blobToken: (input.blobToken ?? "").trim() || current.blobToken || "",
     blobUrl: (input.blobUrl ?? "").trim() || current.blobUrl || "",
+    blobStoreId: (input.blobStoreId ?? "").trim() || current.blobStoreId || "",
   };
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(CONFIG_FILE, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
@@ -153,9 +161,19 @@ export async function testTursoConnection(url: string, token: string): Promise<C
     const { createClient } = await import("@libsql/client");
     const client = createClient({ url: target, authToken: secret });
     const version = await client.execute("PRAGMA user_version");
-    const schemaVersion = Number(
+    let schemaVersion = Number(
       (version.rows[0] as unknown as Record<string, unknown> | undefined)?.user_version ?? 0,
     );
+    try {
+      // O Turso não deixa gravar o PRAGMA: a versão atual fica nesta tabela.
+      const saved = await client.execute("SELECT version FROM schema_version WHERE id = 1");
+      schemaVersion = Math.max(
+        schemaVersion,
+        Number((saved.rows[0] as unknown as Record<string, unknown> | undefined)?.version ?? 0),
+      );
+    } catch {
+      // Tabela ainda não criada: vale o PRAGMA.
+    }
     let files = 0;
     try {
       const users = await client.execute("SELECT COUNT(*) AS total FROM users");

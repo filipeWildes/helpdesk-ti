@@ -3,7 +3,7 @@ import { confirmTicketAction } from "@/lib/actions";
 import { listActiveRequesters, listChannels } from "@/lib/queries";
 import { aiProviderLabel } from "@/lib/settings";
 import { triagePriorityLabel } from "@/lib/triage";
-import { attachmentKind, formatFileSize } from "@/lib/types";
+import { attachmentKind, formatFileSize, uploadPublicPath } from "@/lib/types";
 import type { TicketDraft } from "@/lib/ticket-drafts";
 import { PriorityBadge } from "./priority-badge";
 import { RequesterQuickPick } from "./requester-quick-pick";
@@ -147,7 +147,7 @@ export function TicketConfirm({
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {draft.attachments.map((attachment) => {
-              const href = `/uploads/${attachment.storedName}`;
+              const href = uploadPublicPath(attachment.storedName);
               const kind = attachmentKind(attachment.mimeType);
               return (
                 <div

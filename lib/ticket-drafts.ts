@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { uploadPublicPath } from "./types";
 import { removeUpload } from "./uploads";
 
 /** Anexo já gravado em disco, aguardando confirmação do chamado. */
@@ -203,7 +204,7 @@ export function deleteTicketDraft(id: number, options: { removeFiles?: boolean }
   const db = getDb();
   if (options.removeFiles) {
     for (const attachment of draft.attachments) {
-      removeUpload(`/uploads/${attachment.storedName}`);
+      removeUpload(uploadPublicPath(attachment.storedName));
     }
   }
   db.prepare("DELETE FROM ticket_draft_attachments WHERE draft_id = ?").run(draft.id);

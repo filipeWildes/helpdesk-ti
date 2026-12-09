@@ -25,7 +25,7 @@ import {
   reviseTicketDescription,
   type TicketIntake,
 } from "../ticket-intake";
-import { OPEN_STATUSES, STATUS_LABELS, ticketCode, type Role, type TeamRow, type TicketStatus } from "../types";
+import { OPEN_STATUSES, STATUS_LABELS, ticketCode, uploadPublicPath, type Role, type TeamRow, type TicketStatus } from "../types";
 
 function refreshTicketViews(ticketId: number) {
   revalidatePath("/");
@@ -860,7 +860,7 @@ export async function purgeTicketAction(formData: FormData): Promise<void> {
     redirect("/chamados/excluidos?erro=nao-encontrado");
   }
   for (const attachment of attachments) {
-    removeUpload(`/uploads/${attachment.stored_name}`);
+    removeUpload(uploadPublicPath(attachment.stored_name));
   }
 
   logActivity({

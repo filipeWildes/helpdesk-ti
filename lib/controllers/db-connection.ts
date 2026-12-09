@@ -39,6 +39,7 @@ export async function saveDatabaseConnectionAction(formData: FormData): Promise<
   const token = text(formData.get("db_token"));
   const blob = text(formData.get("blob_token"));
   const blobUrl = text(formData.get("blob_url"));
+  const blobStoreId = text(formData.get("blob_store_id"));
 
   if (url && !validUrl(url)) {
     redirect(`${DATABASE_PATH}?erro=url`);
@@ -46,11 +47,14 @@ export async function saveDatabaseConnectionAction(formData: FormData): Promise<
   if (blobUrl && !/^https:\/\/[^\s]+$/i.test(blobUrl)) {
     redirect(`${DATABASE_PATH}?erro=blob-url`);
   }
+  if (blobStoreId && !/^store_[a-zA-Z0-9]+$/i.test(blobStoreId)) {
+    redirect(`${DATABASE_PATH}?erro=blob-store`);
+  }
 
-  const saving = Boolean(url || token || blob || blobUrl);
+  const saving = Boolean(url || token || blob || blobUrl || blobStoreId);
   if (!saving) redirect(`${DATABASE_PATH}?ok=conexao-vazia`);
 
-  saveConnection({ url, token, blobToken: blob, blobUrl });
+  saveConnection({ url, token, blobToken: blob, blobUrl, blobStoreId });
   logActivity({
     kind: "sistema",
     action: "Banco de dados",

@@ -57,6 +57,7 @@ import {
   type EmailMessageRecipient,
 } from "../email";
 import { attachmentsContext } from "../email-attachments";
+import { uploadPublicPath } from "../types";
 import {
   checkGraphCredentials,
   resetGraphCheck,
@@ -132,7 +133,7 @@ function appendAddresses(
 }
 
 function attachmentPublicPath(attachment: EmailAttachmentRow): string {
-  return `/uploads/${attachment.stored_name}`;
+  return uploadPublicPath(attachment.stored_name);
 }
 
 /* ------------------------------------------------------------------ *

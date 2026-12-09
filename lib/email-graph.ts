@@ -163,8 +163,10 @@ function buildAttachments(attachments: EmailSendAttachment[]):
 
   const files: Array<Record<string, unknown>> = [];
   for (const attachment of attachments) {
-    if (!/^[a-zA-Z0-9._-]+$/.test(attachment.stored_name)) continue;
-    const filePath = path.join(UPLOAD_DIR, attachment.stored_name);
+    // `stored_name` pode vir como caminho público (`/uploads/…`) ou URL do Blob.
+    const storedName = attachment.stored_name.replace(/^\/uploads\//, "");
+    if (!/^[a-zA-Z0-9._-]+$/.test(storedName)) continue;
+    const filePath = path.join(UPLOAD_DIR, storedName);
     if (!fs.existsSync(filePath)) continue;
     const buffer = fs.readFileSync(filePath);
     files.push({

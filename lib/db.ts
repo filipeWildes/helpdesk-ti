@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import LibsqlDatabase from "libsql";
 import { seedAllUserLayouts } from "./ui-defaults";
 
 const DATA_DIR = process.env.HELPDESK_DATA_DIR ?? path.join(process.cwd(), "data");
@@ -17,22 +18,72 @@ const SCHEMA_VERSION = 49;
 type GlobalWithDb = typeof globalThis & { __helpdeskDb?: DatabaseSync };
 const globalRef = globalThis as GlobalWithDb;
 
-/** Abre (uma única vez por processo) o banco SQLite e garante schema + dados iniciais. */
+/**
+ * Banco na nuvem ligado? Só as variáveis de ambiente valem aqui: na Vercel elas vêm do
+ * painel do projeto (integração do Turso). O arquivo `data/db-connection.json` guarda as
+ * credenciais da tela Banco de dados e continua servindo só para a máquina local, que
+ * segue no SQLite em arquivo.
+ */
+function remoteConfig(): { url: string; token: string } | null {
+  const url = (process.env.TURSO_DATABASE_URL ?? "").trim();
+  const token = (process.env.TURSO_AUTH_TOKEN ?? "").trim();
+  return url && token ? { url, token } : null;
+}
+
+/** Origem do banco em uso, para a tela Banco de dados. */
+export function databaseOrigin(): "turso" | "local" {
+  return remoteConfig() ? "turso" : "local";
+}
+
+/** Abre (uma única vez por processo) o banco e garante schema + dados iniciais. */
 export function getDb(): DatabaseSync {
   if (globalRef.__helpdeskDb) return globalRef.__helpdeskDb;
 
+  const remote = remoteConfig();
+  if (!remote && process.env.VERCEL) {
+    throw new Error(
+      "Banco na nuvem não configurado. Defina TURSO_DATABASE_URL e TURSO_AUTH_TOKEN no projeto da Vercel.",
+    );
+  }
+
+  globalRef.__helpdeskDb = remote ? openRemoteDatabase(remote) : openLocalDatabase();
+  return globalRef.__helpdeskDb;
+}
+
+/** Banco em arquivo, na máquina local. */
+function openLocalDatabase(): DatabaseSync {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const db = new DatabaseSync(DB_FILE);
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA synchronous = NORMAL");
   db.exec("PRAGMA busy_timeout = 5000");
   db.exec("PRAGMA foreign_keys = ON");
+  prepareSchema(db);
+  return db;
+}
+
+/**
+ * Banco na nuvem (Turso). O cliente `libsql` tem a mesma API síncrona do `node:sqlite`
+ * (`prepare`, `get`, `all`, `run`, `exec`), então o resto do sistema não muda. A Vercel
+ * não guarda arquivo, por isso o banco precisa estar no Turso para o site funcionar.
+ */
+function openRemoteDatabase(config: { url: string; token: string }): DatabaseSync {
+  // O tipo do pacote não declara `authToken`, mas o cliente o usa para o Turso.
+  const options = { authToken: config.token } as unknown as ConstructorParameters<
+    typeof LibsqlDatabase
+  >[1];
+  const client = new LibsqlDatabase(config.url, options);
+  const db = client as unknown as DatabaseSync;
+  db.exec("PRAGMA foreign_keys = ON");
+  prepareSchema(db);
+  return db;
+}
+
+function prepareSchema(db: DatabaseSync) {
   migrate(db);
   seed(db);
   // Padrões de colunas, painéis e dashboard para os usuários existentes (uma vez por versão).
   seedAllUserLayouts(db);
-  globalRef.__helpdeskDb = db;
-  return db;
 }
 
 /** Fecha a conexão global para permitir substituir o arquivo do banco numa restauração. */
@@ -54,9 +105,53 @@ export function dataDirectory(): string {
  * Migrações
  * ------------------------------------------------------------------ */
 
+/**
+ * Versão do schema em uso. O `PRAGMA user_version` vale no arquivo local, mas o Turso
+ * recusa gravar esse PRAGMA (“SQL not allowed statement”); por isso a versão também
+ * fica na tabela `schema_version`. Vale a maior das duas.
+ */
+export function schemaVersion(db?: DatabaseSync): number {
+  const target = db ?? getDb();
+  let pragma = 0;
+  try {
+    const row = target.prepare("PRAGMA user_version").get() as { user_version?: number };
+    pragma = Number(row?.user_version ?? 0);
+  } catch {
+    // Banco na nuvem: a leitura do PRAGMA pode ser recusada.
+  }
+  let table = 0;
+  try {
+    const row = target.prepare("SELECT version FROM schema_version WHERE id = 1").get() as
+      | { version?: number }
+      | undefined;
+    table = Number(row?.version ?? 0);
+  } catch {
+    // Tabela ainda não criada (primeira migração).
+  }
+  return Math.max(pragma, table);
+}
+
+/** Grava a versão nas duas formas; o PRAGMA só falha no banco na nuvem. */
+function markSchemaVersion(db: DatabaseSync, version: number) {
+  try {
+    db.exec(`PRAGMA user_version = ${version}`);
+  } catch {
+    // Turso não aceita gravar o PRAGMA: a tabela abaixo guarda a versão.
+  }
+  db.exec(
+    `CREATE TABLE IF NOT EXISTS schema_version (
+       id INTEGER PRIMARY KEY CHECK (id = 1),
+       version INTEGER NOT NULL
+     )`,
+  );
+  db.prepare(
+    `INSERT INTO schema_version (id, version) VALUES (1, ?)
+     ON CONFLICT(id) DO UPDATE SET version = excluded.version`,
+  ).run(version);
+}
+
 function migrate(db: DatabaseSync) {
-  const row = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  const version = Number(row?.user_version ?? 0);
+  const version = schemaVersion(db);
   if (version >= SCHEMA_VERSION) return;
 
   // Reconstruções de tabela exigem FKs desligadas; a verificação é refeita no fim.
@@ -111,7 +206,7 @@ function migrate(db: DatabaseSync) {
     if (version < 47) upgradeToV47(db);
     if (version < 48) upgradeToV48(db);
     if (version < 49) upgradeToV49(db);
-    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    markSchemaVersion(db, SCHEMA_VERSION);
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
@@ -120,7 +215,12 @@ function migrate(db: DatabaseSync) {
     db.exec("PRAGMA foreign_keys = ON");
   }
 
-  const violations = db.prepare("PRAGMA foreign_key_check").all();
+  let violations: unknown[] = [];
+  try {
+    violations = db.prepare("PRAGMA foreign_key_check").all();
+  } catch {
+    // Banco na nuvem pode recusar a verificação; a migração já foi confirmada.
+  }
   if (violations.length > 0) {
     throw new Error(
       `Migração concluída com ${violations.length} violação(ões) de chave estrangeira.`,
