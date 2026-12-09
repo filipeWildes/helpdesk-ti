@@ -15,7 +15,11 @@ const FORMAT = "helpdesk-backup";
 const VERSION = 2;
 
 /** Tabelas internas que não entram no arquivo (a versão é do sistema, não do backup). */
-const SKIP_TABLES = new Set(["schema_version"]);
+const SKIP_TABLES = new Set([
+  "schema_version",
+  "backup_uploads",
+  "backup_upload_parts",
+]);
 
 /** Colunas que guardam o caminho de um arquivo enviado. */
 const PATH_COLUMNS: Array<[string, string]> = [

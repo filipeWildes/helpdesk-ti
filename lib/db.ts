@@ -13,7 +13,7 @@ const DB_FILE = path.join(DATA_DIR, "helpdesk.db");
  * passo condicionado à versão (`if (version < 3) ...`) e incrementar esta constante.
  * O controle fica no `PRAGMA user_version`, gravado dentro da mesma transação da migração.
  */
-const SCHEMA_VERSION = 49;
+const SCHEMA_VERSION = 50;
 
 type GlobalWithDb = typeof globalThis & { __helpdeskDb?: DatabaseSync };
 const globalRef = globalThis as GlobalWithDb;
@@ -211,6 +211,7 @@ function migrate(db: DatabaseSync) {
     if (version < 47) upgradeToV47(db);
     if (version < 48) upgradeToV48(db);
     if (version < 49) upgradeToV49(db);
+    if (version < 50) upgradeToV50(db);
     markSchemaVersion(db, SCHEMA_VERSION);
     db.exec("COMMIT");
   } catch (error) {
@@ -2088,6 +2089,31 @@ function upgradeToV47(db: DatabaseSync) {
  * v49 — o canal antes chamado de “Telefone” passa a ser “WhatsApp”. O slug
  * continua o mesmo para os chamados e filtros antigos seguirem válidos.
  */
+/**
+ * v50 — pedaços do arquivo de backup enviados pela tela.
+ *
+ * A Vercel recusa requisições acima de 4,5 MB, então o arquivo de restauração chega em
+ * pedaços de 1 MB. Eles ficam nestas duas tabelas até a restauração terminar; as tabelas
+ * não entram no arquivo exportado (ver SKIP_TABLES em lib/backup.ts).
+ */
+function upgradeToV50(db: DatabaseSync) {
+  db.exec(
+    `CREATE TABLE IF NOT EXISTS backup_uploads (
+       id TEXT PRIMARY KEY,
+       total INTEGER NOT NULL,
+       created_at TEXT NOT NULL
+     )`,
+  );
+  db.exec(
+    `CREATE TABLE IF NOT EXISTS backup_upload_parts (
+       upload_id TEXT NOT NULL,
+       part INTEGER NOT NULL,
+       data TEXT NOT NULL,
+       PRIMARY KEY (upload_id, part)
+     )`,
+  );
+}
+
 function upgradeToV49(db: DatabaseSync) {
   if (!tableExists(db, "form_options")) return;
   db.prepare(

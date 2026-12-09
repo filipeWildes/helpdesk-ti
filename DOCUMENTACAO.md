@@ -1168,6 +1168,16 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 155 — Restauração em pedaços: fim do erro 413 na Vercel
+
+- **Erro**: `413 FUNCTION_PAYLOAD_TOO_LARGE` ao restaurar o arquivo exportado. A Vercel recusa requisições acima de 4,5 MB antes de elas chegarem ao sistema, e um backup com fotos e vídeos passa disso com facilidade.
+- **Envio em pedaços**: a tela **Restaurar backup** agora divide o arquivo no navegador em pedaços de 1 MB, manda cada pedaço para `/api/admin/backup/import/chunk` e, no fim, chama `/api/admin/backup/import/finish`. O servidor junta os pedaços na ordem e restaura. O tamanho do arquivo deixa de ser um limite (até 500 MB).
+- **Onde ficam os pedaços**: nas tabelas novas `backup_uploads` e `backup_upload_parts` (schema 50), que não entram no arquivo exportado. Pedaços de envios abandonados há mais de um dia são apagados no envio seguinte.
+- **Sessão preservada**: a restauração troca a tabela de sessões pelo conteúdo do arquivo; agora a sessão de quem restaurou volta no fim, sem jogar a pessoa na tela de login.
+- **Tela**: barra de progresso e mensagem de erro do servidor na própria página, sem recarregar. A rota antiga de arquivo único continua aceitando arquivos pequenos.
+- **Testes**: no banco local, backup de 273 KB em 3 pedaços de 100 KB → `{"ok":true,"uploads":52}`; arquivo de 4,26 MB em 5 pedaços de 1 MB → `{"ok":true,"uploads":53}`; contagens mantidas (13 usuários, 20 chamados, 27 equipamentos), pedaços apagados e sessão válida depois. No Turso, 2 pedaços de 1 MB gravaram em 3,9 s e 0,9 s, o schema migrou para 50 e os pedaços foram apagados. `npx tsc --noEmit` e `npx next build` sem erro.
+- **Ainda pendente**: o token `vercel_blob_rw_…` continua necessário para gravar fotos e anexos no Blob; sem ele a restauração de arquivos no site publicado não grava nada.
+
 ### Rodada 154 — Backup grande na Vercel: exportar sem os arquivos
 
 - **Erro**: ao enviar o arquivo em `/api/admin/backup/import`, o site publicado devolve `413 FUNCTION_PAYLOAD_TOO_LARGE`. A Vercel recusa qualquer requisição acima de 4,5 MB antes de ela chegar ao sistema — um backup com fotos e vídeos passa disso com facilidade.

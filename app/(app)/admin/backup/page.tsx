@@ -25,6 +25,7 @@ import {
 } from "@/lib/controllers/db-connection";
 import { Card, PageHeader, buttonPrimary, buttonSecondary, inputClass, labelClass } from "@/components/ui";
 import { Icon } from "@/components/icons";
+import { BackupRestore } from "@/components/backup-restore";
 
 export default async function BackupPage({
   searchParams,
@@ -169,42 +170,7 @@ export default async function BackupPage({
             atuais, inclusive usuários e chamados. Os arquivos enviados só voltam se estiverem
             dentro do backup.
           </p>
-          <p className="mt-1 text-xs text-amber-700">
-            No site publicado (Vercel) o envio aceita arquivos de até 4 MB. Se o backup passar
-            disso, exporte sem as fotos e os vídeos.
-          </p>
-          <form
-            action="/api/admin/backup/import"
-            method="post"
-            encType="multipart/form-data"
-            className="mt-3 space-y-3"
-          >
-            <div>
-              <label className={labelClass} htmlFor="backup">
-                Arquivo de backup (.json)
-              </label>
-              <input
-                id="backup"
-                name="backup"
-                type="file"
-                required
-                accept=".json,application/json"
-                className={`${inputClass} file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-indigo-50 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 file:transition hover:file:bg-indigo-100 hover:file:text-indigo-800`}
-              />
-            </div>
-            <label className="flex items-start gap-2 text-xs text-slate-600">
-              <input
-                type="checkbox"
-                required
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-              />
-              Entendo que esta ação substitui os dados atuais e não pode ser desfeita pelo sistema.
-            </label>
-            <button type="submit" className={buttonSecondary}>
-              <Icon name="check" className="h-4 w-4" />
-              Restaurar banco e arquivos
-            </button>
-          </form>
+          <BackupRestore />
 
           <form
             action="/api/admin/backup/export"
