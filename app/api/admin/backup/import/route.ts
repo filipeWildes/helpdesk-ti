@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     }
 
     const payload = JSON.parse(await file.text()) as BackupPayload;
-    const result = restoreBackup(payload);
+    const result = await restoreBackup(payload);
     // O log também vem do arquivo; o registro da importação entra depois da troca.
     logActivity({
       kind: "sistema",

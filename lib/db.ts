@@ -131,6 +131,11 @@ export function schemaVersion(db?: DatabaseSync): number {
   return Math.max(pragma, table);
 }
 
+/** Regrava a versão atual do sistema (usado depois de restaurar um backup). */
+export function ensureSchemaVersion(db?: DatabaseSync) {
+  markSchemaVersion(db ?? getDb(), SCHEMA_VERSION);
+}
+
 /** Grava a versão nas duas formas; o PRAGMA só falha no banco na nuvem. */
 function markSchemaVersion(db: DatabaseSync, version: number) {
   try {

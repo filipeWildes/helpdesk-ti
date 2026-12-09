@@ -130,8 +130,9 @@ export default async function BackupPage({
         <Card className="h-full p-4">
           <h2 className="text-sm font-semibold text-slate-900">Conteúdo do banco atual</h2>
           <p className="mt-1 text-xs text-slate-500">
-            O arquivo exportado é um JSON com o banco SQLite completo — incluindo o histórico de
-            logs (`activity_logs`) — e todos os uploads codificados.
+            O arquivo exportado é um JSON com as tabelas do banco — incluindo o histórico de
+            logs (`activity_logs`) — e os arquivos enviados codificados. Funciona igual no banco
+            em arquivo e no banco na nuvem.
           </p>
           <dl className="mt-3 divide-y divide-slate-100 border-t border-slate-100">
             {[
@@ -142,7 +143,10 @@ export default async function BackupPage({
               ["Eventos no log", counts.logs],
               ["Anexos no banco", counts.attachments],
               ["Arquivos de imagem/vídeo", uploadFiles],
-              ["Tamanho do banco em disco", `${(dbSize / 1024 / 1024).toFixed(2)} MB`],
+              [
+                "Tamanho do banco em disco",
+                dbSize ? `${(dbSize / 1024 / 1024).toFixed(2)} MB` : "— (nuvem)",
+              ],
             ].map(([label, value]) => (
               <div key={label} className="flex items-center justify-between gap-3 px-1 py-1.5">
                 <dt className="truncate text-xs text-slate-600">{label}</dt>
@@ -153,7 +157,8 @@ export default async function BackupPage({
             ))}
           </dl>
           <p className="mt-3 text-xs text-slate-500">
-            O backup inclui também os arquivos de `data/uploads`.
+            O backup inclui também as fotos, os prints e os vídeos: os de `data/uploads` e os que
+            estão no Vercel Blob.
           </p>
         </Card>
 

@@ -1168,6 +1168,15 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 153 — Exportar e restaurar backup funcionando no banco na nuvem
+
+- **Causa**: `lib/backup.ts` copiava o arquivo `data/helpdesk.db` e, na restauração, trocava esse arquivo. Na Vercel não existe arquivo de banco, então exportar e restaurar falhavam.
+- **Formato 2 do arquivo**: a exportação agora é um JSON com as linhas de cada tabela (44 tabelas; `schema_version` fica de fora), os arquivos em base64 — da pasta `data/uploads` e das URLs do Blob, baixadas — e a contagem do log geral. Arquivos no formato 1 (banco inteiro em base64) continuam aceitos na restauração.
+- **Restauração por linhas**: dentro de uma transação, as tabelas são limpas e regravadas, sem trocar arquivo nenhum. O Turso não deixa desligar as chaves estrangeiras, então a restauração usa `PRAGMA defer_foreign_keys = ON`; se algo falhar, o `ROLLBACK` mantém o banco como estava. No fim, a versão do schema volta para a do sistema (`ensureSchemaVersion`).
+- **Arquivos**: os arquivos do backup vão para o Blob quando há token de gravação e, sem token na máquina local, para `data/uploads`. Os caminhos em `photo_path` e `stored_name` são trocados pelo endereço novo.
+- **Testes**: na máquina local, a exportação respondeu 200 com 272 KB (44 tabelas, 52 arquivos) e a restauração redirecionou para `?restaurado=1&arquivos=52`, com as mesmas contagens antes e depois. A ida e volta também passou no Turso (30 usuários, 82 equipamentos, 536 logs, `dashboard_blocks` 97) e a sessão continuou válida. `npx tsc --noEmit` e `npx next build` sem erro.
+- **O que falta no site publicado**: publicar esta versão. Sem o token de gravação do Blob, a restauração na nuvem regrava o banco e deixa os arquivos de fora (a tela mostra 0 arquivo recuperado).
+
 ### Rodada 152 — Fotos e anexos no Vercel Blob (falta só o token de gravação)
 
 - **`@vercel/blob` 2.9.0** instalado. `lib/uploads.ts` agora grava o arquivo no Blob Store quando existe token de gravação (`BLOB_READ_WRITE_TOKEN` no ambiente ou o token salvo na tela) e, sem token, continua gravando em `data/uploads` como antes. A pasta usada no Blob é `helpdesk/`.

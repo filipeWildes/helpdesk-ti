@@ -10,12 +10,12 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
-  const backup = createBackup();
+  const backup = await createBackup();
   logActivity({
     kind: "sistema",
     action: "Exportação de backup",
     summary: `${user.name} exportou o backup do sistema`,
-    detail: `Arquivo JSON com o banco SQLite, o log geral e os arquivos enviados (${backup.activityLogs} registros de log).`,
+    detail: `Arquivo JSON com as tabelas do banco, o log geral e os arquivos enviados (${backup.activityLogs} registros de log).`,
     actorId: user.id,
     actorName: user.name,
     userId: user.id,
