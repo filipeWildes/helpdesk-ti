@@ -1168,6 +1168,14 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 154 — Backup grande na Vercel: exportar sem os arquivos
+
+- **Erro**: ao enviar o arquivo em `/api/admin/backup/import`, o site publicado devolve `413 FUNCTION_PAYLOAD_TOO_LARGE`. A Vercel recusa qualquer requisição acima de 4,5 MB antes de ela chegar ao sistema — um backup com fotos e vídeos passa disso com facilidade.
+- **Escolha na exportação**: o botão **Exportar backup** virou um formulário com a opção **Incluir fotos, prints e vídeos**. Desmarcada — o padrão quando o banco é o da nuvem — o arquivo leva só as 44 tabelas e o log geral: no banco local, 197 KB contra 273 KB com os arquivos.
+- **Aviso na tela**: o quadro **Restaurar backup** mostra o limite de 4 MB do site publicado e pede para exportar sem as fotos quando o arquivo passar disso.
+- **Testes**: a exportação com e sem arquivos respondeu 200; a restauração do arquivo sem arquivos redirecionou para `?restaurado=1&arquivos=0` e manteve as contagens (13 usuários, 20 chamados, 27 equipamentos, log preservado). `npx tsc --noEmit` e `npx next build` sem erro.
+- **Limite conhecido**: o backup com fotos e vídeos ainda não pode ser restaurado pelo site publicado. Isso passa a caber quando o token de gravação do Blob existir: aí o arquivo pode ir direto para o Blob e o sistema baixa pelo link.
+
 ### Rodada 153 — Exportar e restaurar backup funcionando no banco na nuvem
 
 - **Causa**: `lib/backup.ts` copiava o arquivo `data/helpdesk.db` e, na restauração, trocava esse arquivo. Na Vercel não existe arquivo de banco, então exportar e restaurar falhavam.

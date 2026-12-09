@@ -116,8 +116,14 @@ async function collectUploads(tables: Record<string, Row[]>): Promise<Record<str
   return uploads;
 }
 
-/** Fotografa as tabelas do banco e os arquivos enviados em um único JSON portátil. */
-export async function createBackup(): Promise<BackupPayload> {
+/**
+ * Fotografa as tabelas do banco e, quando pedido, os arquivos enviados em um único JSON
+ * portátil. Na Vercel o envio de um arquivo grande é recusado antes de chegar ao sistema
+ * (limite de 4,5 MB por requisição), por isso a tela permite exportar só o banco.
+ */
+export async function createBackup(
+  options: { includeFiles?: boolean } = {},
+): Promise<BackupPayload> {
   const db = getDb();
   if (databaseOrigin() === "local") {
     // Garante que o arquivo .db contenha todas as transações que estão no WAL.
@@ -129,7 +135,7 @@ export async function createBackup(): Promise<BackupPayload> {
   }
 
   const tables = dumpTables(db, tableNames(db));
-  const uploads = await collectUploads(tables);
+  const uploads = options.includeFiles === false ? {} : await collectUploads(tables);
 
   return {
     format: FORMAT,

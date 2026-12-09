@@ -165,8 +165,13 @@ export default async function BackupPage({
         <Card className="flex h-full flex-col p-4">
           <h2 className="text-sm font-semibold text-slate-900">Restaurar backup</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Use apenas um arquivo exportado por este sistema. A restauração substitui o banco e os
-            uploads atuais, inclusive usuários e chamados.
+            Use apenas um arquivo exportado por este sistema. A restauração substitui os dados
+            atuais, inclusive usuários e chamados. Os arquivos enviados só voltam se estiverem
+            dentro do backup.
+          </p>
+          <p className="mt-1 text-xs text-amber-700">
+            No site publicado (Vercel) o envio aceita arquivos de até 4 MB. Se o backup passar
+            disso, exporte sem as fotos e os vídeos.
           </p>
           <form
             action="/api/admin/backup/import"
@@ -201,15 +206,27 @@ export default async function BackupPage({
             </button>
           </form>
 
-          <div className="mt-3 border-t border-slate-100 pt-3">
-            <a href="/api/admin/backup/export" className={`${buttonPrimary} w-full`} download>
+          <form
+            action="/api/admin/backup/export"
+            method="get"
+            className="mt-3 border-t border-slate-100 pt-3"
+          >
+            <label className="flex items-start gap-2 text-xs text-slate-600">
+              <input
+                type="checkbox"
+                name="arquivos"
+                value="1"
+                defaultChecked={databaseOrigin() === "local"}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              Incluir fotos, prints e vídeos no arquivo. Desmarcado, o backup fica pequeno e
+              leva só o banco.
+            </label>
+            <button type="submit" className={`${buttonPrimary} mt-3 w-full`}>
               <Icon name="relatorio" className="h-4 w-4" />
-              Exportar backup completo
-            </a>
-            <p className="mt-2 text-xs text-slate-500">
-              Baixa um JSON com o banco, o log geral e os uploads atuais.
-            </p>
-          </div>
+              Exportar backup
+            </button>
+          </form>
         </Card>
       </div>
 
