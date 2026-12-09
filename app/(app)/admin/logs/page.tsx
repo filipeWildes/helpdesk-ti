@@ -9,7 +9,7 @@ import {
   type ActivityKind,
 } from "@/lib/activity";
 import { listEquipment, listPriorities, listTeams, listUsers } from "@/lib/queries";
-import { Card, PageHeader, buttonPrimary, buttonSecondary, inputClass, labelClass } from "@/components/ui";
+import { Card, ListHeader, PageHeader, inputClass, labelClass } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { ColumnPicker, ListToolbar } from "@/components/list-toolbar";
 import { formatDateTime, ticketCode } from "@/lib/types";
@@ -91,12 +91,6 @@ export default async function ActivityLogPage({
       ticketId,
   );
   const activeCount = [kind, action, priority, from, to, teamParam, actorId, userId, equipmentId, ticketId].filter(Boolean).length;
-  // O CSV sai com os mesmos filtros aplicados na tela.
-  const exportParams = new URLSearchParams();
-  for (const key of ["q", "tipo", "acao", "autor", "usuario", "equipamento", "fila", "prioridade", "chamado", "de", "ate"]) {
-    const value = text(key);
-    if (value) exportParams.set(key, value);
-  }
 
   return (
     <div className="list-shell flex min-h-0 flex-col">
@@ -105,14 +99,6 @@ export default async function ActivityLogPage({
         subtitle="Histórico de chamados, mensagens, equipamentos, estoque, usuários e demais alterações."
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={`/admin/logs/exportar${exportParams.size ? `?${exportParams.toString()}` : ""}`}
-              download
-              className={buttonSecondary}
-            >
-              <Icon name="relatorio" className="h-4 w-4" />
-              Exportar log
-            </a>
             {user.is_primary === 1 ? (
             <ConfirmAction
               action={clearActivityLogAction}
@@ -292,12 +278,14 @@ export default async function ActivityLogPage({
           </div>
       </ListToolbar>
 
-      <p className="mb-3 text-sm text-slate-500">
-        {logs.length === 1 ? "1 evento encontrado" : `${logs.length} eventos encontrados`}
-        {logs.length === 300 ? " · exibindo os 300 mais recentes" : ""}
-      </p>
-
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ListHeader
+          title="Eventos registrados"
+          hint="Registro de chamados, mensagens, equipamentos, estoque, usuários e demais alterações."
+          count={`${logs.length} ${logs.length === 1 ? "evento" : "eventos"}${
+            logs.length === 300 ? " · exibindo os 300 mais recentes" : ""
+          }`}
+        />
         {logs.length ? (
           <div className="table-scroll table-fill overflow-x-auto">
             <table

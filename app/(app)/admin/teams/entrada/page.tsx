@@ -79,6 +79,12 @@ export default async function TeamsInboxPage({
         subtitle="A IA lê os chats 1:1 do Teams e prepara os chamados para você conferir."
       />
 
+      <div className="alert-inline alert-inline-info">
+        <span className="font-semibold">Módulo em desenvolvimento.</span> A leitura dos chats
+        1:1 do Teams ainda está em ajustes: as conversas podem demorar a aparecer e a análise
+        pode falhar. Use a caixa de entrada de e-mails enquanto o módulo não fica pronto.
+      </div>
+
       {erro === "entrada" ? (
         <div className="alert-inline alert-inline-error">
           {motivo === "registro"

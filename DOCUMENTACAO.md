@@ -34,7 +34,7 @@ O **HelpDesk TI** é um sistema web de gestão de suporte técnico para centrali
 - Inventário de computadores, smartphones, impressoras e outros equipamentos.
 - Controle de estoque de insumos de impressão por movimentações.
 - Gestão de usuários, setores, permissões e histórico de auditoria.
-- Relatórios operacionais e exportação em CSV.
+- Relatórios operacionais em Excel (com a logo e as cores da empresa) e exportação em CSV.
 - Backup e restauração completa do banco e dos arquivos enviados.
 
 O sistema foi construído para funcionar localmente, sem dependência de banco externo, serviço de autenticação ou API de terceiros.
@@ -54,7 +54,7 @@ O sistema foi construído para funcionar localmente, sem dependência de banco e
 | Sessão | Cookie `httpOnly` `hd_session`, validade de 7 dias |
 | Senhas | Hash `scrypt` com salt |
 | Uploads | Sistema de arquivos local em `data/uploads` |
-| Relatórios | CSV gerado no servidor |
+| Relatórios | Excel (XLSX) e CSV gerados no servidor |
 | Backup | JSON com banco SQLite, uploads em base64 e histórico |
 
 ### 2.2 Estrutura de pastas
@@ -1167,6 +1167,36 @@ Enquadramento e IA opcional:
 - **Gerar relatórios** removido do painel para o solicitante.
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
+
+### Rodada 147 — Credenciais do Turso e do Vercel Blob na tela Banco de dados
+
+- **Tela Banco de dados** (`/admin/backup`, item **Banco de dados** do menu) ganhou dois quadros:
+  - **Banco na nuvem (Turso)**: situação (Configurado/Não configurado), banco em uso, endereço salvo, origem de cada credencial e token mascarado; campos **URL do banco** (`libsql://…`), **Token de acesso** e **Token do Vercel Blob**, com os botões **Salvar**, **Testar conexão** e **Remover**.
+  - **O que muda na Vercel**: explica que o Blob Store injeta `BLOB_READ_WRITE_TOKEN` e o Turso injeta `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN`, que o Blob Store precisa ser público e que o banco em uso continua o SQLite local até a migração da camada de dados.
+- **Credenciais fora do banco**: novo módulo `lib/db-connection.ts` lê primeiro as variáveis de ambiente e, se não houver, o arquivo `data/db-connection.json` (fora do Git, modo 0600), porque o sistema precisa do banco para ler as configurações. O token nunca volta para a tela: aparece só como `abcd…wxyz`.
+- **Testar conexão** abre o cliente `@libsql/client` (nova dependência) e lê `PRAGMA user_version` e a contagem de usuários: a tela mostra a mensagem, a versão do schema e o tempo em ms. Sem URL ou sem token, a resposta é a mensagem do campo que falta.
+- **Ações**: `lib/controllers/db-connection.ts` grava, testa e remove as credenciais, sempre com `requireAdmin` e registro no log geral (sem o valor do token).
+- **Próxima etapa**: a camada de dados é síncrona (`node:sqlite`): 203 chamadas de `getDb()`, 455 de `.prepare()` e 58 funções sem `async`, em 35 arquivos. A migração para o cliente assíncrono do Turso é feita em etapas, com o banco local como referência de teste.
+- Validação: `npx tsc --noEmit` e `npx next build` sem erros; `/admin/backup` respondeu 200 com o quadro novo, o selo **Configurado**, o endereço e o token mascarado; o teste do módulo de conexão devolveu as três mensagens de campo vazio/URL inválida, gravou e apagou o arquivo de credenciais.
+
+### Rodada 146 — Largura das colunas do modelo, lista por marca e aviso do Teams
+
+- **Modelo de requisição de insumo**: a largura escolhida ao arrastar a divisória da coluna deixou de voltar ao tamanho anterior. O editor já guardava a largura no HTML salvo, mas o ajuste para o Outlook (`fitItemsTable`, usado na prévia e no envio) apagava toda largura de célula e forçava a tabela a dividir o espaço em partes iguais. Agora
+  - as larguras do `<colgroup>` gravadas pelo editor passam para a primeira linha da tabela, em `style` e no atributo `width` (o Word do Outlook lê o atributo);
+  - o modelo antigo, com a largura só no `style` da célula, também é respeitado;
+  - a tabela com largura escolhida usa `table-layout:fixed`, para as colunas ficarem exatamente como no editor, com quebra de texto;
+  - sem largura definida, a tabela continua dividindo o espaço entre as colunas, como antes.
+- **Equipamentos**: as listas por categoria (computadores, smartphones/tablets, TVs e monitores, rede e outros) ganharam o filtro **Marca** em **Filtros**, com as marcas cadastradas na categoria, e a coluna **Marca** passou a ordenar pelo nome da marca ao clicar no título. A coluna **Marca/Modelo** também ordena. Em **Impressoras**, a coluna **Marca** também ordena pelo nome.
+- **Caixa de entrada do Teams**: entrou um aviso no topo da tela informando que o módulo está em desenvolvimento, com orientação para usar a caixa de entrada de e-mails enquanto a leitura dos chats não fica pronta.
+
+### Rodada 145 — Relatórios em Excel, log nos relatórios e cabeçalho das listas
+
+- **Novo e-mail**: saiu o texto “Cada prévia gerada fica em Rascunhos até o envio ou a exclusão.” do pé da tela.
+- **Botão Exportar log** removido do log geral (`/admin/logs`). O download passou para **Relatórios → Relatório de log geral do sistema** (`/relatorios/logs`), com filtros de busca, tipo e período; o endereço antigo `/admin/logs/exportar` redireciona para o novo CSV.
+- **Relatórios**: cada relatório (chamados, equipamentos, insumos e log geral) tem as duas opções no topo — **Gerar relatório** e **Exportar CSV**. O Excel é um `.xlsx` real, gerado sem dependência externa por `lib/xlsx.ts`, com a logo da empresa, cabeçalho indigo, quadros por categoria/status/setor e a lista detalhada; o CSV continua puro, com `;` e BOM.
+- **Caixa de entrada de e-mails**: a barra de categorias vazia saiu. O botão **Verificar** (ou **Conectar conta Microsoft**) ficou no cabeçalho de **Últimas entradas analisadas**, alinhado à direita.
+- **Listas**: o novo `ListHeader` (título, linha de apoio e contagem “N de N”) entrou no topo das listas de usuários, setores, chamados, chamados excluídos, rascunhos de chamado, equipamentos por categoria, impressoras, insumos, movimentações de insumos, movimentações de equipamentos e log geral.
+- Validação: `npx tsc --noEmit` e `npx next build` sem erros; as telas responderam 200 e os quatro `.xlsx` baixados abriram como pacote OOXML válido (XML conferido e logo de 30.009 bytes).
 
 ### Rodada 144 — Ajustes de modais, caixas de entrada e listas
 

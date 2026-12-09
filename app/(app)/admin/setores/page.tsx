@@ -4,6 +4,7 @@ import { branchScope } from "@/lib/branch-scope";
 import { listBranches, listSectors } from "@/lib/queries";
 import {
   Card,
+  ListHeader,
   PageHeader,
   buttonPrimary,
   buttonSecondary,
@@ -181,6 +182,11 @@ export default async function SectorsPage({
       </ListToolbar>
 
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ListHeader
+          title="Setores"
+          hint="Cada setor agrupa usuários e chamados das filiais escolhidas."
+          count={`${sectors.length} de ${allSectors.length}`}
+        />
         {sectors.length ? (
           <div className="table-scroll table-fill overflow-x-auto">
             <table

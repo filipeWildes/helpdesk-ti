@@ -21,7 +21,7 @@ import { ModalForm } from "@/components/modal-form";
 import { TicketCreateForm } from "@/components/ticket-create-form";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
 import { SectionPanel } from "@/components/section-panel";
-import { Card, EmptyState, PageHeader, inputClass, labelClass } from "@/components/ui";
+import { Card, EmptyState, ListHeader, PageHeader, inputClass, labelClass } from "@/components/ui";
 import { TicketDraftModals } from "@/components/ticket-draft-modals";
 import { TICKET_PENDING } from "@/components/ticket-pending";
 import { getTicketDraft } from "@/lib/ticket-drafts";
@@ -425,6 +425,11 @@ export default async function TicketsPage({
       />
 
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ListHeader
+          title="Chamados"
+          hint="Lista com busca, filtros e as colunas que você escolher."
+          count={`${tickets.length} ${tickets.length === 1 ? "chamado" : "chamados"}`}
+        />
         {tickets.length ? (
           <TicketTable tickets={tickets} columns={columns} fill role={user.role} userId={user.id} />
         ) : (

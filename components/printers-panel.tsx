@@ -3,7 +3,7 @@ import {
   deletePrinterAction,
   updatePrinterAction,
 } from "@/lib/actions";
-import { Card, buttonPrimary, inputClass, labelClass } from "./ui";
+import { Card, ListHeader, buttonPrimary, inputClass, labelClass } from "./ui";
 import { PhotoField } from "./photo-field";
 import { EntityPhoto } from "./images";
 import { BrandLogo } from "./brand-logo";
@@ -258,6 +258,11 @@ export function PrintersPanel({
       ) : null}
 
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ListHeader
+          title="Parque de impressoras"
+          hint="Consumos, última movimentação e situação de cada equipamento."
+          count={`${printers.length} ${printers.length === 1 ? "impressora" : "impressoras"}`}
+        />
         {printers.length ? (
           <div className="table-scroll table-fill overflow-x-auto">
             <table
@@ -269,7 +274,7 @@ export function PrintersPanel({
                   <th data-column="numero" data-sort="none" className="w-16 px-3 py-3 text-center">Nº</th>
                   <th data-column="imagem" data-sort="none" className="px-3 py-3">Imagem</th>
                   <th data-column="impressora" className="px-5 py-3">Impressora</th>
-                  <th data-column="marca" data-sort="none" className="w-24 px-3 py-3 text-center">
+                  <th data-column="marca" className="w-24 px-3 py-3 text-center">
                     Marca
                   </th>
                   <th data-column="modelo" className="px-3 py-3">Modelo</th>
@@ -302,7 +307,11 @@ export function PrintersPanel({
                     <td data-column="impressora" className="px-5 py-3">
                       <p className="min-w-0 truncate font-medium text-slate-800">{printer.name}</p>
                     </td>
-                    <td data-column="marca" className="px-[4.5px] py-3 text-center text-slate-600">
+                    <td
+                      data-column="marca"
+                      data-sort-value={printer.brand}
+                      className="px-[4.5px] py-3 text-center text-slate-600"
+                    >
                       <BrandLogo brand={printer.brand} />
                     </td>
                     <td data-column="modelo" className="px-3 py-3 text-slate-600">

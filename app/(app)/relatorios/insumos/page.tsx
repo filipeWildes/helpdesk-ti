@@ -5,6 +5,7 @@ import { getPrintingReport, type Breakdown } from "@/lib/queries";
 import {
   Card,
   PageHeader,
+  buttonPrimary,
   buttonSecondary,
   buttonSuccess,
   inputClass,
@@ -93,6 +94,10 @@ export default async function PrintingReportsPage({
         subtitle={`Consumo e reposição de impressão${scope ? " da sua filial" : ""} · ${periodLabel.toLowerCase()}`}
         action={
           <div className="flex flex-wrap gap-2">
+            <a href={`/relatorios/insumos/excel?dias=${days}`} className={buttonPrimary}>
+              <Icon name="relatorio" className="h-4 w-4" />
+              Gerar relatório
+            </a>
             {/* Link do Next trata a resposta do CSV como página e trava o próximo download. */}
             <a
               href={`/relatorios/insumos/exportar?dias=${days}`}
@@ -100,7 +105,7 @@ export default async function PrintingReportsPage({
               className={buttonSuccess}
             >
               <Icon name="relatorio" className="h-4 w-4" />
-              Baixar CSV
+              Exportar CSV
             </a>
             <Link href="/relatorios" className={buttonSecondary}>
               <Icon name="voltar" className="h-4 w-4" />
@@ -138,8 +143,9 @@ export default async function PrintingReportsPage({
             </Link>
           ) : null}
           <p className="ml-auto max-w-sm text-xs text-slate-500">
-            Considera as movimentações registradas no período. O CSV traz o histórico completo, com
-            cada entrada e saída, insumo, impressora, responsável e observação.
+            Considera as movimentações registradas no período. O Excel sai com a logo e as cores da
+            empresa; o CSV traz o histórico completo, com cada entrada e saída, insumo, impressora,
+            responsável e observação.
           </p>
         </form>
       </Card>
@@ -312,16 +318,9 @@ export default async function PrintingReportsPage({
           <div>
             <h2 className="font-semibold text-slate-900">Movimentações do período</h2>
             <p className="text-xs text-slate-500">
-              Prévia das 30 mais recentes; o CSV traz o histórico completo.
+              Prévia das 30 mais recentes; o Excel e o CSV trazem o histórico completo.
             </p>
           </div>
-          <a
-            href={`/relatorios/insumos/exportar?dias=${days}`}
-            download
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-500"
-          >
-            Exportar lista completa
-          </a>
         </div>
         {movements.length ? (
           <div className="table-scroll overflow-x-auto">

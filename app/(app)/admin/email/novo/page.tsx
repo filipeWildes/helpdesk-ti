@@ -174,11 +174,6 @@ export default async function NewEmailPage({
         )}
       </Card>
 
-      <p className="mt-4 text-xs text-slate-500">
-        Cada prévia gerada fica em <span className="font-medium">Rascunhos</span> até o envio ou a
-        exclusão.
-      </p>
-
     </div>
   );
 }

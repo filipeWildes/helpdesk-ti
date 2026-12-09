@@ -6,7 +6,7 @@ import { listTicketDrafts, getTicketDraft } from "@/lib/ticket-drafts";
 import { ConfirmAction } from "@/components/confirm-action";
 import { PriorityBadge } from "@/components/priority-badge";
 import { TicketDraftModals } from "@/components/ticket-draft-modals";
-import { Card, EmptyState, PageHeader, inputClass } from "@/components/ui";
+import { Card, EmptyState, ListHeader, PageHeader, inputClass } from "@/components/ui";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
 import { LixeiraTabs } from "@/components/lixeira-tabs";
 import { Icon } from "@/components/icons";
@@ -125,6 +125,11 @@ export default async function TicketDraftsPage({
 
       {drafts.length ? (
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <ListHeader
+            title="Rascunhos salvos"
+            hint="Formulários salvos sem abrir chamado; você pode retomar quando quiser."
+            count={`${drafts.length} de ${allDrafts.length}`}
+          />
           <div className="table-scroll table-fill overflow-x-auto">
             <table
               data-columns-table

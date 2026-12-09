@@ -3,9 +3,8 @@ import { syncMicrosoftIntakeAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { microsoftConnection } from "@/lib/microsoft";
-import { Card, PageHeader, buttonPrimary, inputClass } from "@/components/ui";
+import { Card, ListHeader, PageHeader, buttonPrimary, inputClass } from "@/components/ui";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
-import { SectionPanel } from "@/components/section-panel";
 import { Icon } from "@/components/icons";
 import { IntakeEntriesTable, type IntakeEntryRow } from "@/components/intake-table";
 import { PendingSubmit } from "@/components/email/pending-submit";
@@ -113,38 +112,35 @@ export default async function EmailInboxPage({
           </FilterField>
         </ListToolbar>
 
-        <SectionPanel
-          items={[]}
-          variant="tabs"
-          right={
-            connection.connected ? (
-              <form action={syncMicrosoftIntakeAction}>
-                <input type="hidden" name="origem" value="email" />
-                <PendingSubmit
-                  className={`${buttonPrimary} whitespace-nowrap`}
-                  icon="olho"
-                  pending={{
-                    title: "Verificando os e-mails…",
-                    description:
-                      "A IA está lendo as mensagens novas da caixa de entrada e registrando cada uma na lista.",
-                  }}
-                >
-                  Verificar
-                </PendingSubmit>
-              </form>
-            ) : (
-              <Link href="/perfil" className={`${buttonPrimary} whitespace-nowrap`}>
-                <Icon name="check" className="h-4 w-4" />
-                Conectar conta Microsoft
-              </Link>
-            )
-          }
-        />
-
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="border-b border-slate-200 px-5 py-3">
-            <h2 className="font-semibold text-slate-900">Últimas entradas analisadas</h2>
-          </div>
+          <ListHeader
+            title="Últimas entradas analisadas"
+            hint="Cada linha mostra o e-mail lido e o chamado aberto (quando houve). “Gerar chamado” manda a IA ler a mensagem e abre o modal do chamado."
+            count={`${items.length} ${items.length === 1 ? "entrada" : "entradas"}`}
+            right={
+              connection.connected ? (
+                <form action={syncMicrosoftIntakeAction}>
+                  <input type="hidden" name="origem" value="email" />
+                  <PendingSubmit
+                    className={`${buttonPrimary} whitespace-nowrap`}
+                    icon="olho"
+                    pending={{
+                      title: "Verificando os e-mails…",
+                      description:
+                        "A IA está lendo as mensagens novas da caixa de entrada e registrando cada uma na lista.",
+                    }}
+                  >
+                    Verificar
+                  </PendingSubmit>
+                </form>
+              ) : (
+                <Link href="/perfil" className={`${buttonPrimary} whitespace-nowrap`}>
+                  <Icon name="check" className="h-4 w-4" />
+                  Conectar conta Microsoft
+                </Link>
+              )
+            }
+          />
 
           <IntakeEntriesTable
             items={items}

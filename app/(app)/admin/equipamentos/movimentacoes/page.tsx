@@ -1,7 +1,7 @@
 import { requireStaff } from "@/lib/auth";
 import { listActivityActions, listActivityLogs } from "@/lib/activity";
 import { EQUIPMENT_MOVEMENTS_PATH } from "@/lib/routes";
-import { Card, EmptyState, PageHeader, inputClass } from "@/components/ui";
+import { Card, EmptyState, ListHeader, PageHeader, inputClass } from "@/components/ui";
 import { SectionPanel, equipmentSectionItems } from "@/components/section-panel";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
 import { formatDateTime } from "@/lib/types";
@@ -70,6 +70,11 @@ export default async function EquipmentMovementsPage({
       <SectionPanel active={EQUIPMENT_MOVEMENTS_PATH} items={equipmentSectionItems} variant="tabs" />
 
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ListHeader
+          title="Histórico de alterações"
+          hint="Cadastro, edição, exclusão e mudança de status de cada equipamento."
+          count={`${logs.length} ${logs.length === 1 ? "alteração" : "alterações"}`}
+        />
         {logs.length ? (
           <div className="table-scroll table-fill overflow-x-auto">
             <table

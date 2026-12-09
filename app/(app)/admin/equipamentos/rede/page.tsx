@@ -23,6 +23,7 @@ export default async function NetworkEquipmentPage({
         status: typeof params.status === "string" ? params.status : undefined,
         responsavel: typeof params.responsavel === "string" ? params.responsavel : undefined,
         tipo: typeof params.tipo === "string" ? params.tipo : undefined,
+        marca: typeof params.marca === "string" ? params.marca : undefined,
       }}
     />
   );

@@ -9,7 +9,7 @@ const REPORTS = [
     csv: "/relatorios/equipamentos/exportar",
     title: "Relatório de equipamentos",
     description:
-      "Inventário completo de computadores, smartphones, impressoras e demais equipamentos, com totais por categoria, situação, tipo e setor, além da exportação em CSV.",
+      "Inventário completo de computadores, smartphones, impressoras e demais equipamentos, com totais por categoria, situação, tipo e setor.",
     icon: "equipamentos" as const,
   },
   {
@@ -17,7 +17,7 @@ const REPORTS = [
     csv: "/relatorios/chamados/exportar?dias=30",
     title: "Relatório de chamados",
     description:
-      "Volume por status, prioridade, fila, setor e equipamento, além de SLA, tempos médios e a exportação completa em CSV.",
+      "Volume por status, prioridade, fila, categoria, setor e equipamento, além de SLA e tempos médios.",
     icon: "chamados" as const,
   },
   {
@@ -25,8 +25,17 @@ const REPORTS = [
     csv: "/relatorios/insumos/exportar?dias=30",
     title: "Relatório de insumos de impressão",
     description:
-      "Entradas, saídas e saldo por insumo, consumo por impressora, movimento mensal e alertas de reposição, com exportação em CSV.",
+      "Entradas, saídas e saldo por insumo, consumo por impressora, movimento mensal e alertas de reposição.",
     icon: "impressao" as const,
+  },
+  {
+    href: "/relatorios/logs",
+    csv: "/relatorios/logs/exportar",
+    title: "Relatório de log geral do sistema",
+    description:
+      "Todas as alterações registradas no sistema, com tipo, ação, pessoa e contexto, para auditoria.",
+    icon: "relatorio" as const,
+    adminOnly: true,
   },
 ];
 
@@ -40,18 +49,21 @@ export default async function ReportsHubPage() {
         title="Relatórios"
         subtitle={
           scoped
-            ? "Relatórios da sua filial. Abra o relatório desejado ou baixe o CSV direto."
-            : "Todos os relatórios do sistema em um só lugar. Abra o relatório desejado ou baixe o CSV direto."
+            ? "Relatórios da sua filial. Abra o relatório desejado para gerar o Excel ou baixar o CSV."
+            : "Todos os relatórios do sistema em um só lugar. Abra o relatório desejado para gerar o Excel ou baixar o CSV."
         }
       />
 
       <Card className="overflow-hidden">
         <div className="border-b border-slate-200 px-5 py-3">
           <h2 className="font-semibold text-slate-900">Relatórios disponíveis</h2>
-          <p className="text-xs text-slate-500">Abra o relatório na tela ou baixe os dados em CSV.</p>
+          <p className="text-xs text-slate-500">
+            Cada relatório abre com as duas opções: Gerar relatório (Excel com a logo e as cores da
+            empresa) e Exportar CSV (dados puros).
+          </p>
         </div>
         <ul className="divide-y divide-slate-100">
-          {REPORTS.map((report) => (
+          {REPORTS.filter((report) => !report.adminOnly || user.role === "admin").map((report) => (
             <li
               key={report.href}
               className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 transition hover:bg-slate-50"

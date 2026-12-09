@@ -32,6 +32,7 @@ import { PaperMovementFields } from "@/components/paper-movement-fields";
 import { ConfirmAction } from "@/components/confirm-action";
 import {
   Card,
+  ListHeader,
   PageHeader,
   buttonPrimary,
   buttonSecondary,
@@ -466,6 +467,11 @@ export async function SupplyListView({
       />
 
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ListHeader
+          title="Insumos cadastrados"
+          hint="Saldo, mínimo e saídas dos últimos 30 dias de cada item."
+          count={`${supplies.length} de ${allSupplies.length}`}
+        />
         {supplies.length ? (
           <form method="get" action={config.listPath} className="flex min-h-0 flex-1 flex-col">
           {purchaseMode ? <input type="hidden" name="compra" value="1" /> : null}

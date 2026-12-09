@@ -5,6 +5,7 @@ import { getEquipmentReport, type Breakdown } from "@/lib/queries";
 import {
   Card,
   PageHeader,
+  buttonPrimary,
   buttonSecondary,
   buttonSuccess,
 } from "@/components/ui";
@@ -58,10 +59,14 @@ export default async function EquipmentReportPage() {
         subtitle={`Inventário${scope ? " da sua filial" : " completo"}: computadores, smartphones, impressoras e demais equipamentos.`}
         action={
           <div className="flex flex-wrap gap-2">
+            <a href="/relatorios/equipamentos/excel" className={buttonPrimary}>
+              <Icon name="relatorio" className="h-4 w-4" />
+              Gerar relatório
+            </a>
             {/* Link do Next trata a resposta do CSV como página e trava o próximo download. */}
             <a href="/relatorios/equipamentos/exportar" download className={buttonSuccess}>
               <Icon name="relatorio" className="h-4 w-4" />
-              Baixar CSV
+              Exportar CSV
             </a>
             <Link href="/relatorios" className={buttonSecondary}>
               <Icon name="voltar" className="h-4 w-4" />
@@ -90,13 +95,6 @@ export default async function EquipmentReportPage() {
               {report.items.length} equipamentos{scope ? " na sua filial" : " em todas as categorias"}.
             </p>
           </div>
-          <a
-            href="/relatorios/equipamentos/exportar"
-            download
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-500"
-          >
-            Exportar lista completa
-          </a>
         </div>
         {report.items.length ? (
           <div className="table-scroll overflow-x-auto">

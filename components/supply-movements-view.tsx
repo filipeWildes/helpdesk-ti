@@ -17,7 +17,7 @@ import { ModalCancel, ModalForm } from "@/components/modal-form";
 import { ItMovementFields } from "@/components/it-movement-fields";
 import { PaperMovementFields } from "@/components/paper-movement-fields";
 import { Icon } from "@/components/icons";
-import { Card, PageHeader, buttonPrimary, inputClass, labelClass } from "@/components/ui";
+import { Card, ListHeader, PageHeader, buttonPrimary, inputClass, labelClass } from "@/components/ui";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
 import {
   MOVEMENT_KINDS,
@@ -374,6 +374,13 @@ export async function SupplyMovementsView({
       />
 
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ListHeader
+          title="Histórico de movimentações"
+          hint="Entradas e saídas com responsável, destino e observações."
+          count={`${filteredMovements.length} ${
+            filteredMovements.length === 1 ? "movimentação" : "movimentações"
+          }${filteredMovements.length > movements.length ? " · exibindo as 200 mais recentes" : ""}`}
+        />
         {movements.length ? (
           <div className="table-scroll table-fill overflow-x-auto">
             <table

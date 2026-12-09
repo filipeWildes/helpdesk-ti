@@ -12,6 +12,7 @@ import { listBranches, listSectors, listTeams, listUsers } from "@/lib/queries";
 import {
   RoleTag,
   Card,
+  ListHeader,
   PageHeader,
   buttonPrimary,
   inputClass,
@@ -452,6 +453,11 @@ export default async function UsersPage({
       </ListToolbar>
 
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ListHeader
+          title="Usuários"
+          hint="Contas com login, setor, filial e permissões de acesso."
+          count={`${users.length} de ${allUsers.length}`}
+        />
           <div className="table-scroll table-fill overflow-x-auto">
             <table
               data-columns-table

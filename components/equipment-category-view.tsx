@@ -17,6 +17,7 @@ import { ModalCancel, ModalForm } from "@/components/modal-form";
 import { ConfirmAction } from "@/components/confirm-action";
 import {
   Card,
+  ListHeader,
   PageHeader,
   buttonPrimary,
   buttonSecondary,
@@ -147,7 +148,13 @@ export function EquipmentCategoryView({
   ok: string | null;
   editingId: number | null;
   createOpen?: boolean;
-  filters?: { q?: string; status?: string; responsavel?: string; tipo?: string };
+  filters?: {
+    q?: string;
+    status?: string;
+    responsavel?: string;
+    tipo?: string;
+    marca?: string;
+  };
   /** Filiais visíveis para o técnico; ausente = todas (administrador). */
   branchIds?: number[];
 }) {
@@ -177,6 +184,11 @@ export function EquipmentCategoryView({
   const statusFilter = filters.status ?? "";
   const ownerFilter = filters.responsavel ?? "";
   const typeFilter = filters.tipo ?? "";
+  const brandFilter = filters.marca ?? "";
+  // Marcas cadastradas nesta categoria, para organizar a lista por marca.
+  const brands = [...new Set(allEquipments.map((item) => item.brand.trim()).filter(Boolean))].sort(
+    (left, right) => left.localeCompare(right, "pt-BR", { sensitivity: "base" }),
+  );
   const equipments = allEquipments.filter((item) => {
     const matchesQ =
       !q ||
@@ -187,7 +199,8 @@ export function EquipmentCategoryView({
     const matchesOwner =
       !ownerFilter || (ownerFilter === "sem" ? !item.user_id : item.user_id === Number(ownerFilter));
     const matchesType = !typeFilter || item.type === typeFilter;
-    return matchesQ && matchesStatus && matchesOwner && matchesType;
+    const matchesBrand = !brandFilter || item.brand === brandFilter;
+    return matchesQ && matchesStatus && matchesOwner && matchesType && matchesBrand;
   });
   const users = listUsers();
   const sectors = listSectors();
@@ -229,7 +242,7 @@ export function EquipmentCategoryView({
       <ListToolbar
         q={filters.q ?? ""}
         placeholder="Buscar por nome, patrimônio, marca ou responsável…"
-        activeCount={[statusFilter, ownerFilter, typeFilter].filter(Boolean).length}
+        activeCount={[statusFilter, ownerFilter, typeFilter, brandFilter].filter(Boolean).length}
         clearHref={meta.path}
         right={
           <ColumnPicker
@@ -292,6 +305,16 @@ export function EquipmentCategoryView({
             ))}
           </select>
         </FilterField>
+        {brands.length ? (
+          <FilterField label="Marca" htmlFor="eq-marca">
+            <select id="eq-marca" name="marca" defaultValue={brandFilter} className={inputClass}>
+              <option value="">Todas</option>
+              {brands.map((brand) => (
+                <option key={brand} value={brand}>{brand}</option>
+              ))}
+            </select>
+          </FilterField>
+        ) : null}
       </ListToolbar>
 
       <SectionPanel
@@ -320,6 +343,11 @@ export function EquipmentCategoryView({
       />
 
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ListHeader
+          title={meta.plural}
+          hint="Inventário com responsável, setor, situação e filial."
+          count={`${equipments.length} de ${allEquipments.length}`}
+        />
         {equipments.length ? (
           <div className="table-scroll table-fill overflow-x-auto">
             <table
@@ -333,13 +361,7 @@ export function EquipmentCategoryView({
                   <th data-column="item" className="px-5 py-3">Equipamento</th>
                   {splitBrandModel ? (
                     <>
-                      <th
-                        data-column="marca"
-                        data-sort={
-                          category === "computador" || category === "smartphone" ? "none" : undefined
-                        }
-                        className="w-24 px-3 py-3 text-center"
-                      >
+                      <th data-column="marca" className="w-24 px-3 py-3 text-center">
                         Marca
                       </th>
                       <th data-column="modelo" className="px-3 py-3">Modelo</th>
@@ -399,7 +421,11 @@ export function EquipmentCategoryView({
                     </td>
                     {splitBrandModel ? (
                       <>
-                        <td data-column="marca" className="px-[4.5px] py-3 text-center text-slate-600">
+                        <td
+                          data-column="marca"
+                          data-sort-value={item.brand}
+                          className="px-[4.5px] py-3 text-center text-slate-600"
+                        >
                           <BrandLogo brand={item.brand} />
                         </td>
                         <td data-column="modelo" className="px-3 py-3 text-slate-600">
@@ -407,7 +433,11 @@ export function EquipmentCategoryView({
                         </td>
                       </>
                     ) : (
-                      <td data-column="modelo" className="px-3 py-3 text-slate-600">
+                      <td
+                        data-column="modelo"
+                        data-sort-value={[item.brand, item.model].filter(Boolean).join(" ")}
+                        className="px-3 py-3 text-slate-600"
+                      >
                         {[item.brand, item.model].filter(Boolean).join(" ") || "—"}
                       </td>
                     )}

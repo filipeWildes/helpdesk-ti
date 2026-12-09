@@ -6,6 +6,7 @@ import { type TicketListItem } from "@/lib/types";
 import {
   Card,
   PageHeader,
+  buttonPrimary,
   buttonSecondary,
   buttonSuccess,
   inputClass,
@@ -75,10 +76,14 @@ export default async function ReportsPage({
         subtitle={`Indicadores de atendimento${scope ? " da sua filial" : ""} · ${periodLabel.toLowerCase()}`}
         action={
           <div className="flex flex-wrap gap-2">
+            <a href={`/relatorios/chamados/excel?dias=${days}`} className={buttonPrimary}>
+              <Icon name="relatorio" className="h-4 w-4" />
+              Gerar relatório
+            </a>
             {/* Link do Next trata a resposta do CSV como página e trava o próximo download. */}
             <a href={`/relatorios/chamados/exportar?dias=${days}`} download className={buttonSuccess}>
               <Icon name="relatorio" className="h-4 w-4" />
-              Baixar CSV
+              Exportar CSV
             </a>
             <Link href="/relatorios" className={buttonSecondary}>
               <Icon name="voltar" className="h-4 w-4" />
@@ -111,8 +116,9 @@ export default async function ReportsPage({
             </Link>
           ) : null}
           <p className="ml-auto max-w-sm text-xs text-slate-500">
-            Considera os chamados abertos no período. O CSV traz a lista completa com status,
-            prioridade, fila, categoria, setor, equipamento e datas.
+            Considera os chamados abertos no período. O Excel sai com a logo e as cores da empresa;
+            o CSV traz a lista completa com status, prioridade, fila, categoria, setor, equipamento
+            e datas.
           </p>
         </form>
       </Card>
@@ -134,13 +140,6 @@ export default async function ReportsPage({
             <h2 className="font-semibold text-slate-900">Últimos chamados do período</h2>
             <p className="text-xs text-slate-500">Prévia das 8 aberturas mais recentes.</p>
           </div>
-          <a
-            href={`/relatorios/chamados/exportar?dias=${days}`}
-            download
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-500"
-          >
-            Exportar lista completa
-          </a>
         </div>
         {report.tickets.length ? (
           <div className="table-scroll overflow-x-auto">

@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { listTickets } from "@/lib/queries";
 import { countTicketDrafts } from "@/lib/ticket-drafts";
 import { branchScope } from "@/lib/branch-scope";
-import { Card, EmptyState, PageHeader, StatusBadge, inputClass } from "@/components/ui";
+import { Card, EmptyState, ListHeader, PageHeader, StatusBadge, inputClass } from "@/components/ui";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
 import { LixeiraTabs } from "@/components/lixeira-tabs";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -137,6 +137,11 @@ export default async function DeletedTicketsPage({
 
       {tickets.length ? (
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <ListHeader
+            title="Chamados excluídos"
+            hint="Ficam no banco com mensagens, anexos e histórico até a exclusão definitiva."
+            count={`${tickets.length} de ${allTickets.length}`}
+          />
           <div className="table-scroll table-fill overflow-x-auto">
             <table
               data-columns-table

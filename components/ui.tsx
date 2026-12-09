@@ -114,6 +114,32 @@ export function PageHeader({
   );
 }
 
+/**
+ * Cabeçalho padrão das listas: título, apoio curto e a contagem à direita.
+ * O espaço da direita também recebe botões (ex.: Verificar na caixa de entrada).
+ */
+export function ListHeader({
+  title,
+  hint,
+  count,
+  right,
+}: {
+  title: string;
+  hint?: string;
+  count?: ReactNode;
+  right?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
+      <div className="min-w-0">
+        <h2 className="font-semibold text-slate-900">{title}</h2>
+        {hint ? <p className="text-xs text-slate-500">{hint}</p> : null}
+      </div>
+      {right ?? (count ? <span className="text-xs text-slate-500">{count}</span> : null)}
+    </div>
+  );
+}
+
 export function StatCard({
   label,
   value,

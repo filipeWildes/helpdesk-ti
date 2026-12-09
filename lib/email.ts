@@ -1118,6 +1118,31 @@ function fitItemsTable(html: string): string {
       : tag.replace(/\sstyle\s*=\s*"[^"]*"/i, "");
   };
 
+  /** Escreve a largura da coluna no estilo e no atributo da célula (o Word lê o atributo). */
+  const withColumnWidth = (openTag: string, width: number) => {
+    const tag = openTag.replace(/\swidth\s*=\s*"[^\"]*"/i, "").replace(/\snowrap\b/gi, "");
+    const style = (/\sstyle\s*=\s*"([^\"]*)"/i.exec(tag)?.[1] ?? "")
+      .replace(/(?:^|;)\s*width\s*:[^;]*/gi, "")
+      .replace(/;{2,}/g, ";")
+      .replace(/^;|;$/g, "")
+      .trim();
+    const declarations = [style, width > 0 ? `width:${width}px` : "", "word-wrap:break-word"]
+      .filter(Boolean)
+      .join(";");
+    const styled = tag
+      .replace(/\sstyle\s*=\s*"[^\"]*"/i, "")
+      .replace(/>$/, ` style="${declarations}">`);
+    return width > 0 ? styled.replace(/>$/, ` width="${width}">`) : styled;
+  };
+
+  /** Guarda a largura escolhida na célula e a repete no atributo `width`, que o Word respeita. */
+  const keepWidth = (openTag: string) => {
+    const width = /width\s*:\s*([\d.]+)\s*px/i.exec(openTag)?.[1];
+    const tag = openTag.replace(/\swidth\s*=\s*"[^"]*"/i, "").replace(/\snowrap\b/gi, "");
+    const sized = withStyle(tag, "word-wrap:break-word");
+    return width ? sized.replace(/>$/, ` width="${width}">`) : sized;
+  };
+
   return html.replace(/<table\b[\s\S]*?<\/table\s*>/gi, (table) => {
     const firstRow = table.match(rowPattern)?.[0];
     if (!firstRow) return table;
@@ -1125,6 +1150,54 @@ function fitItemsTable(html: string): string {
       /descri[cç][aã]o/i.test(textOf(cell[0])),
     );
     if (!hasDescription) return table;
+
+    // Larguras escolhidas no modelo são mantidas: só a tabela acompanha a largura
+    // da mensagem e o texto quebra dentro da coluna. Sem largura definida, as
+    // colunas continuam dividindo o espaço entre si.
+    // O editor grava a largura arrastada no `<colgroup>`; ela passa para a primeira
+    // linha (em `style` e no atributo `width`), que é o que o Word do Outlook usa.
+    const colWidths = [...table.matchAll(/<col\b[^>]*>/gi)].map((col) => {
+      const style = /width\s*:\s*([\d.]+)\s*px/i.exec(col[0])?.[1];
+      const attribute = /\bwidth\s*=\s*"(\d+)"/i.exec(col[0])?.[1];
+      return Number(style ?? attribute ?? 0);
+    });
+    if (colWidths.some((width) => width > 0)) {
+      let first = true;
+      const sizedTable = table.replace(rowPattern, (row) => {
+        if (!first) return row;
+        first = false;
+        let column = 0;
+        return row.replace(cellPattern, (cell) => {
+          const openTag = cell.match(/^<(?:td|th)\b[^>]*>/i)?.[0];
+          if (!openTag) return cell;
+          const span = Math.max(1, Number(/\bcolspan\s*=\s*"(\d+)"/i.exec(openTag)?.[1] ?? 1));
+          const width = colWidths
+            .slice(column, column + span)
+            .reduce((total, value) => total + (value || 0), 0);
+          column += span;
+          return cell.replace(openTag, withColumnWidth(openTag, width));
+        });
+      });
+      const colTag = sizedTable.match(/^<table\b[^>]*>/i)?.[0];
+      return colTag ? sizedTable.replace(colTag, fullTableWidth(colTag, true)) : sizedTable;
+    }
+
+    const hasManualWidth = [...table.matchAll(cellPattern)].some((cell) =>
+      /<t[dh]\b[^>]*\bstyle\s*=\s*"[^"]*\bwidth\s*:/i.test(cell[0]),
+    );
+    if (hasManualWidth) {
+      const sizedTable = table.replace(rowPattern, (row) =>
+        row.replace(cellPattern, (cell) => {
+          const openTag = cell.match(/^<(?:td|th)\b[^>]*>/i)?.[0];
+          if (!openTag) return cell;
+          return cell.replace(openTag, keepWidth(openTag));
+        }),
+      );
+      const manualTag = sizedTable.match(/^<table\b[^>]*>/i)?.[0];
+      return manualTag
+        ? sizedTable.replace(manualTag, fullTableWidth(manualTag, true))
+        : sizedTable;
+    }
 
     // Sem larguras fixas: as colunas se ajustam à área disponível e o texto quebra.
     const sizedTable = table.replace(rowPattern, (row) =>
@@ -1145,7 +1218,7 @@ function fitItemsTable(html: string): string {
  * corte quando uma coluna fica mais larga. Vale para o CSS e para o atributo, que o
  * Word do Outlook também respeita.
  */
-function fullTableWidth(openTag: string): string {
+function fullTableWidth(openTag: string, fixedLayout = false): string {
   const withoutWidth = openTag.replace(/\swidth\s*=\s*"[^"]*"/i, "");
   const style = /\sstyle\s*=\s*"([^"]*)"/i.exec(withoutWidth)?.[1];
   const cleaned = (style ?? "")
@@ -1153,7 +1226,8 @@ function fullTableWidth(openTag: string): string {
     .replace(/;{2,}/g, ";")
     .replace(/^;|;$/g, "")
     .trim();
-  const next = cleaned ? `${cleaned};width:100%` : "width:100%";
+  const width = fixedLayout ? "width:100%;table-layout:fixed" : "width:100%";
+  const next = cleaned ? `${cleaned};${width}` : width;
   return withoutWidth
     .replace(/\sstyle\s*=\s*"[^"]*"/i, "")
     .replace(/>$/, ` width="100%" style="${next}">`);
