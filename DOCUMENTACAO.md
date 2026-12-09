@@ -1168,6 +1168,22 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 149 — Endereço do Blob Store salvo na tela Banco de dados
+
+- **Endereço público do Blob Store** informado pela Vercel (`https://iuzph4gszzcd7rgf.public.blob.vercel-storage.com`) gravado no `data/db-connection.json`, no campo `blobUrl`, e lido por `blobStoreUrl()` (a variável `BLOB_STORE_URL`, quando existir, vence o arquivo). O endereço não é segredo: ele aparece antes do nome de cada arquivo.
+- **Tela Banco de dados**: campo **Endereço do Blob Store (arquivos)**, com validação `https://` (mensagem `erro=blob-url`), e o quadro **O que muda na Vercel** agora mostra o endereço salvo e o selo do token: **Configurado** ou **Pendente**.
+- **Token de gravação ainda pendente**: o endereço público não envia arquivo. O envio usa o token `vercel_blob_rw_…`, que ainda não foi cadastrado; por isso o campo do token passou a pedir esse formato e os uploads continuam no disco local (`data/uploads`).
+- Validação: `npx tsc --noEmit` e `npx next build` sem erro; `/admin/backup` na porta 3001 respondeu com o endereço do Blob Store e o selo **Pendente** no token.
+
+### Rodada 148 — Credenciais reais do Turso gravadas e conexão conferida
+
+- **Credenciais do Turso cadastradas** pela tela **Banco de dados** (`/admin/backup`): banco `helpdesk-filipewildes` na região `aws-sa-east-1`. O arquivo `data/db-connection.json` (modo 0600, fora do Git e fora do ZIP) guarda a URL e o token; a tela mostra o endereço completo e o token sempre mascarado (`eyJh…lFBw`).
+- **Testar conexão** respondeu **Conexão feita. Schema na versão 40, 30 usuário(s) no banco.** em 903 ms, pela ação `testDatabaseConnectionAction` do próprio quadro. O banco do Turso já tem as tabelas do sistema, na versão 40 do schema; as migrações 41 a 49 rodam na primeira conexão da camada de dados migrada.
+- **Banco em uso**: continua o SQLite local (`data/helpdesk.db`, schema 49). Esta rodada não muda a origem dos dados do sistema; ela confirma que as credenciais gravadas pela tela abrem o banco na nuvem.
+- **Na Vercel**: as mesmas credenciais entram pelas variáveis `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` (e `BLOB_READ_WRITE_TOKEN` para os arquivos), que vencem o arquivo local. Ainda falta cadastrar o token do Blob.
+- **Próxima etapa**: migrar a camada de dados para o cliente assíncrono do Turso — 35 arquivos, 203 chamadas de `getDb()`, 455 de `.prepare()` e 58 funções sem `async` — mantendo o banco local como referência de teste até a virada.
+- Validação: `testTursoConnection` pelo módulo e pela ação da tela devolveram o mesmo resultado; `/admin/backup` respondeu 200 com o selo **Configurado**, a URL e o token mascarado.
+
 ### Rodada 147 — Credenciais do Turso e do Vercel Blob na tela Banco de dados
 
 - **Tela Banco de dados** (`/admin/backup`, item **Banco de dados** do menu) ganhou dois quadros:

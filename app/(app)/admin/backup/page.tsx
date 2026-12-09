@@ -3,6 +3,7 @@ import path from "node:path";
 import { requireAdmin } from "@/lib/auth";
 import { dataDirectory, databaseFile, getDb } from "@/lib/db";
 import {
+  blobStoreUrl,
   blobToken,
   connectionSource,
   displayUrl,
@@ -37,6 +38,7 @@ export default async function BackupPage({
   const url = tursoUrl();
   const token = tursoToken();
   const blob = blobToken();
+  const blobUrl = blobStoreUrl();
   const db = getDb();
   const schemaVersion = Number(
     (db.prepare("PRAGMA user_version").get() as { user_version: number } | undefined)
@@ -94,6 +96,13 @@ export default async function BackupPage({
       {error === "url" ? (
         <div className="alert-inline alert-inline-error">
           Endereço do Turso inválido. Use o formato <code>libsql://nome-usuario.turso.io</code>.
+        </div>
+      ) : null}
+      {error === "blob-url" ? (
+        <div className="alert-inline alert-inline-error">
+          Endereço do Blob Store inválido. Use o formato
+          {" "}
+          <code>https://xxxx.public.blob.vercel-storage.com</code>.
         </div>
       ) : null}
 
@@ -267,26 +276,42 @@ export default async function BackupPage({
                 na tela.
               </p>
             </div>
+            <div className="border-t border-slate-200 pt-3">
+              <label className={labelClass} htmlFor="blob_url">
+                Endereço do Blob Store (arquivos)
+              </label>
+              <input
+                id="blob_url"
+                name="blob_url"
+                defaultValue={blobUrl}
+                placeholder="https://xxxx.public.blob.vercel-storage.com"
+                className={`${inputClass} font-mono text-xs`}
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                É o domínio público que a Vercel mostra no Blob Store. Não envia arquivo;
+                só confirma o destino das fotos e anexos.
+              </p>
+            </div>
             <div>
               <label className={labelClass} htmlFor="blob_token">
-                Token do Vercel Blob (arquivos)
+                Token de gravação do Vercel Blob
               </label>
               <input
                 id="blob_token"
                 name="blob_token"
                 type="password"
                 autoComplete="off"
-                placeholder={blob ? `Salvo: ${maskSecret(blob)}` : "BLOB_READ_WRITE_TOKEN"}
+                placeholder={blob ? `Salvo: ${maskSecret(blob)}` : "vercel_blob_rw_…"}
                 className={`${inputClass} font-mono text-xs`}
               />
               <p className="mt-1 text-xs text-slate-500">
-                Vem do Blob Store conectado ao projeto na Vercel ({source.blob === "ambiente"
-                  ? "lido do ambiente"
-                  : "ainda não configurado"}).
+                Começa com <code>vercel_blob_rw_</code>. Sem ele o envio de arquivos para a
+                nuvem não funciona. Situação: {" "}
+                {blob ? `salvo (${source.blob})` : "ainda não informado"}.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
-              {url || token || blob ? (
+              {url || token || blob || blobUrl ? (
                 <button
                   type="submit"
                   formAction={clearDatabaseConnectionAction}
@@ -314,6 +339,28 @@ export default async function BackupPage({
             A Vercel não guarda o arquivo <code>data/helpdesk.db</code> e nem a pasta de
             uploads. Por isso o banco vai para o Turso e os arquivos para o Blob.
           </p>
+          <dl className="mt-3 divide-y divide-slate-100 border-y border-slate-100 text-xs">
+            <div className="flex items-center justify-between gap-3 px-1 py-1.5">
+              <dt className="text-slate-600">Endereço do Blob Store</dt>
+              <dd className="min-w-0 truncate font-mono text-[11px] text-slate-900">
+                {displayUrl(blobUrl) || "—"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-1 py-1.5">
+              <dt className="text-slate-600">Token de gravação (envio de arquivos)</dt>
+              <dd className="shrink-0">
+                <span
+                  className={`inline-flex h-6 items-center rounded-md px-2 text-[11px] font-semibold ring-1 ring-inset ${
+                    blob
+                      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                      : "bg-amber-50 text-amber-700 ring-amber-200"
+                  }`}
+                >
+                  {blob ? "Configurado" : "Pendente"}
+                </span>
+              </dd>
+            </div>
+          </dl>
           <ul className="mt-3 space-y-1.5 text-xs text-slate-600">
             <li>
               • No painel da Vercel, o Blob Store injeta <code>BLOB_READ_WRITE_TOKEN</code> e o

@@ -12,6 +12,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "../auth";
 import { logActivity } from "../activity";
 import {
+  blobStoreUrl,
   clearConnection,
   connectionSource,
   saveConnection,
@@ -37,22 +38,28 @@ export async function saveDatabaseConnectionAction(formData: FormData): Promise<
   const url = text(formData.get("db_url"));
   const token = text(formData.get("db_token"));
   const blob = text(formData.get("blob_token"));
+  const blobUrl = text(formData.get("blob_url"));
 
   if (url && !validUrl(url)) {
     redirect(`${DATABASE_PATH}?erro=url`);
   }
+  if (blobUrl && !/^https:\/\/[^\s]+$/i.test(blobUrl)) {
+    redirect(`${DATABASE_PATH}?erro=blob-url`);
+  }
 
-  const saving = Boolean(url || token || blob);
+  const saving = Boolean(url || token || blob || blobUrl);
   if (!saving) redirect(`${DATABASE_PATH}?ok=conexao-vazia`);
 
-  saveConnection({ url, token, blobToken: blob });
+  saveConnection({ url, token, blobToken: blob, blobUrl });
   logActivity({
     kind: "sistema",
     action: "Banco de dados",
     summary: "Credenciais da nuvem atualizadas",
     detail: `Endereço do Turso${url ? " e token" : ""}${
       blob ? " e token do Vercel Blob" : ""
-    } salvos por ${admin.name}. O token não é exibido de novo na tela.`,
+    }${blobUrl ? " e endereço do Blob Store" : ""} salvos por ${
+      admin.name
+    }. O token não é exibido de novo na tela.`,
     actorId: admin.id,
     actorName: admin.name,
   });

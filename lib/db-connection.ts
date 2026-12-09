@@ -22,6 +22,7 @@ export interface ConnectionConfig {
   url: string;
   token: string;
   blobToken: string;
+  blobUrl: string;
 }
 
 export type ConnectionSource = "ambiente" | "arquivo" | "nenhuma";
@@ -38,6 +39,7 @@ function readFileConfig(): Partial<ConnectionConfig> {
       url: text(data.url),
       token: text(data.token),
       blobToken: text(data.blobToken),
+      blobUrl: text(data.blobUrl),
     };
   } catch {
     return {};
@@ -59,11 +61,20 @@ export function blobToken(): string {
   return (process.env.BLOB_READ_WRITE_TOKEN ?? "").trim() || readFileConfig().blobToken || "";
 }
 
+/**
+ * Endereço público do Blob Store, o que aparece antes de cada arquivo. Não serve para
+ * enviar arquivo: o envio usa o token de gravação. Serve para conferir e montar links.
+ */
+export function blobStoreUrl(): string {
+  return (process.env.BLOB_STORE_URL ?? "").trim() || readFileConfig().blobUrl || "";
+}
+
 /** De onde veio cada credencial, para a tela explicar o que está valendo. */
 export function connectionSource(): {
   url: ConnectionSource;
   token: ConnectionSource;
   blob: ConnectionSource;
+  blobUrl: ConnectionSource;
 } {
   const file = readFileConfig();
   const from = (envValue: string | undefined, stored: string | undefined): ConnectionSource => {
@@ -75,6 +86,7 @@ export function connectionSource(): {
     url: from(process.env.TURSO_DATABASE_URL, file.url),
     token: from(process.env.TURSO_AUTH_TOKEN, file.token),
     blob: from(process.env.BLOB_READ_WRITE_TOKEN, file.blobToken),
+    blobUrl: from(process.env.BLOB_STORE_URL, file.blobUrl),
   };
 }
 
@@ -99,6 +111,7 @@ export function saveConnection(input: Partial<ConnectionConfig>): void {
     url: (input.url ?? "").trim() || current.url || "",
     token: (input.token ?? "").trim() || current.token || "",
     blobToken: (input.blobToken ?? "").trim() || current.blobToken || "",
+    blobUrl: (input.blobUrl ?? "").trim() || current.blobUrl || "",
   };
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(CONFIG_FILE, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
