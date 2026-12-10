@@ -1,14 +1,7 @@
-import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { branchScope } from "@/lib/branch-scope";
 import { getEquipmentReport, type Breakdown } from "@/lib/queries";
-import {
-  Card,
-  PageHeader,
-  buttonPrimary,
-  buttonSecondary,
-  buttonSuccess,
-} from "@/components/ui";
+import { Card, PageHeader, buttonPrimary, buttonSuccess } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import {
   equipmentCategoryMeta,
@@ -68,10 +61,6 @@ export default async function EquipmentReportPage() {
               <Icon name="relatorio" className="h-4 w-4" />
               Exportar CSV
             </a>
-            <Link href="/relatorios" className={buttonSecondary}>
-              <Icon name="voltar" className="h-4 w-4" />
-              Relatórios
-            </Link>
           </div>
         }
       />

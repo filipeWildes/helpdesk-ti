@@ -20,7 +20,7 @@ import {
 } from "../dashboard-blocks";
 import type { Role } from "../types";
 
-const PATH = "/painel-2";
+const PATH = "/dashboard";
 type Db = ReturnType<typeof getDb>;
 
 function orderedIds(db: Db, userId: number): number[] {

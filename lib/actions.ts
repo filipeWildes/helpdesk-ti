@@ -6,7 +6,7 @@
  */
 
 export { loginAction, logoutAction } from "./controllers/auth";
-export { markTicketViewedAction, restoreTicketAction, purgeTicketAction, createTicketAction, confirmTicketAction, discardTicketDraftAction, saveTicketDraftAction, updateDraftRequesterAction, deleteOwnTicketAction, deleteTicketAction, deleteTicketDraftAction, updateOwnTicketAction, addMessageAction, updateTicketAction, finalizeTicketAction, claimTicketAction, delegateTicketAction } from "./controllers/tickets";
+export { markTicketViewedAction, restoreTicketAction, purgeTicketAction, createTicketAction, confirmTicketAction, discardTicketDraftAction, saveTicketDraftAction, updateDraftRequesterAction, deleteOwnTicketAction, deleteTicketAction, deleteTicketDraftAction, restoreTicketDraftAction, purgeTicketDraftAction, updateOwnTicketAction, addMessageAction, updateTicketAction, finalizeTicketAction, claimTicketAction, delegateTicketAction } from "./controllers/tickets";
 export { createTeamAction, updateTeamAction, deleteTeamAction } from "./controllers/teams";
 export { createUserAction, updateUserAction, deleteUserAction, toggleUserAction, resetPasswordAction, changePasswordAction, updateProfilePhotoAction } from "./controllers/users";
 export { createEquipmentAction, updateEquipmentAction, deleteEquipmentAction } from "./controllers/equipment";
@@ -38,6 +38,7 @@ export {
 export {
   setAiTriageAction,
   setAiProvidersAction,
+  setAiProviderEnabledAction,
   saveMicrosoftIntakeInstructionsAction,
   saveTeamsIntakeInstructionsAction,
   addAiKeyAction,

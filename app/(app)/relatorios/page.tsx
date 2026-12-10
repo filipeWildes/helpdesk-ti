@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
-import { Card, PageHeader, buttonPrimary, buttonSecondary } from "@/components/ui";
+import { Card, PageHeader, buttonPrimary } from "@/components/ui";
 import { Icon } from "@/components/icons";
 
 const REPORTS = [
   {
     href: "/relatorios/equipamentos",
-    csv: "/relatorios/equipamentos/exportar",
     title: "Relatório de equipamentos",
     description:
       "Inventário completo de computadores, smartphones, impressoras e demais equipamentos, com totais por categoria, situação, tipo e setor.",
@@ -14,7 +13,6 @@ const REPORTS = [
   },
   {
     href: "/relatorios/chamados",
-    csv: "/relatorios/chamados/exportar?dias=30",
     title: "Relatório de chamados",
     description:
       "Volume por status, prioridade, fila, categoria, setor e equipamento, além de SLA e tempos médios.",
@@ -22,7 +20,6 @@ const REPORTS = [
   },
   {
     href: "/relatorios/insumos",
-    csv: "/relatorios/insumos/exportar?dias=30",
     title: "Relatório de insumos de impressão",
     description:
       "Entradas, saídas e saldo por insumo, consumo por impressora, movimento mensal e alertas de reposição.",
@@ -30,7 +27,6 @@ const REPORTS = [
   },
   {
     href: "/relatorios/logs",
-    csv: "/relatorios/logs/exportar",
     title: "Relatório de log geral do sistema",
     description:
       "Todas as alterações registradas no sistema, com tipo, ação, pessoa e contexto, para auditoria.",
@@ -49,8 +45,8 @@ export default async function ReportsHubPage() {
         title="Relatórios"
         subtitle={
           scoped
-            ? "Relatórios da sua filial. Abra o relatório desejado para gerar o Excel ou baixar o CSV."
-            : "Todos os relatórios do sistema em um só lugar. Abra o relatório desejado para gerar o Excel ou baixar o CSV."
+            ? "Relatórios da sua filial. Abra o relatório desejado para gerar o Excel ou o CSV."
+            : "Todos os relatórios do sistema em um só lugar. Abra o relatório desejado para gerar o Excel ou o CSV."
         }
       />
 
@@ -80,11 +76,6 @@ export default async function ReportsHubPage() {
                   <Icon name="relatorio" className="h-4 w-4" />
                   Abrir relatório
                 </Link>
-                {/* Link do Next trata a resposta do CSV como página e trava o próximo download. */}
-                <a href={report.csv} download className={buttonSecondary}>
-                  <Icon name="relatorio" className="h-4 w-4" />
-                  Baixar CSV
-                </a>
               </div>
             </li>
           ))}

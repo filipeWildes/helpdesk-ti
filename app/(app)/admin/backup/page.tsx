@@ -3,7 +3,6 @@ import path from "node:path";
 import { requireAdmin } from "@/lib/auth";
 import {
   dataDirectory,
-  databaseFile,
   databaseOrigin,
   getDb,
   schemaVersion as readSchemaVersion,
@@ -26,6 +25,47 @@ import {
 import { Card, PageHeader, buttonPrimary, buttonSecondary, inputClass, labelClass } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { BackupRestore } from "@/components/backup-restore";
+
+/** Tamanho em MB/KB, com duas casas decimais. */
+function formatSize(bytes: number | null): string {
+  if (!bytes) return "—";
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  return `${(bytes / 1024).toFixed(0)} KB`;
+}
+
+/** Tamanho do banco em uso: páginas × tamanho da página no SQLite/libSQL. */
+function databaseSize(): number | null {
+  try {
+    const db = getDb();
+    const pages = db.prepare("PRAGMA page_count").get() as { page_count?: number } | undefined;
+    const size = db.prepare("PRAGMA page_size").get() as { page_size?: number } | undefined;
+    const total = Number(pages?.page_count ?? 0) * Number(size?.page_size ?? 0);
+    return total > 0 ? total : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Soma dos arquivos no Vercel Blob; `null` quando não há token ou a leitura falha. */
+async function blobStoreSize(): Promise<number | null> {
+  const token = blobToken();
+  if (!token) return null;
+  try {
+    const { list } = await import("@vercel/blob");
+    let total = 0;
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      const page = await list({ token, cursor, limit: 1000 });
+      for (const blob of page.blobs) total += blob.size;
+      cursor = page.cursor ?? undefined;
+      pages += 1;
+    } while (cursor && pages < 20);
+    return total;
+  } catch {
+    return null;
+  }
+}
 
 export default async function BackupPage({
   searchParams,
@@ -62,7 +102,10 @@ export default async function BackupPage({
   const uploadFiles = fs.existsSync(uploadsDir)
     ? fs.readdirSync(uploadsDir).filter((name) => !name.startsWith(".")).length
     : 0;
-  const dbSize = fs.existsSync(databaseFile()) ? fs.statSync(databaseFile()).size : 0;
+  const tursoConfigured = Boolean(url && token);
+  const blobConfigured = Boolean(blob && (blobUrl || blobStore));
+  const tursoSize = databaseOrigin() === "turso" ? databaseSize() : null;
+  const blobSize = await blobStoreSize();
 
   return (
     <>
@@ -106,8 +149,7 @@ export default async function BackupPage({
       ) : null}
       {error === "blob-url" ? (
         <div className="alert-inline alert-inline-error">
-          Endereço do Blob Store inválido. Use o formato
-          {" "}
+          Endereço do Blob Store inválido. Use o formato{" "}
           <code>https://xxxx.public.blob.vercel-storage.com</code>.
         </div>
       ) : null}
@@ -144,10 +186,8 @@ export default async function BackupPage({
               ["Eventos no log", counts.logs],
               ["Anexos no banco", counts.attachments],
               ["Arquivos de imagem/vídeo", uploadFiles],
-              [
-                "Tamanho do banco em disco",
-                dbSize ? `${(dbSize / 1024 / 1024).toFixed(2)} MB` : "— (nuvem)",
-              ],
+              ["Tamanho do banco (Turso)", formatSize(tursoSize)],
+              ["Tamanho do banco (Vercel Blob)", formatSize(blobSize)],
             ].map(([label, value]) => (
               <div key={label} className="flex items-center justify-between gap-3 px-1 py-1.5">
                 <dt className="truncate text-xs text-slate-600">{label}</dt>
@@ -158,8 +198,8 @@ export default async function BackupPage({
             ))}
           </dl>
           <p className="mt-3 text-xs text-slate-500">
-            O backup inclui também as fotos, os prints e os vídeos: os de `data/uploads` e os que
-            estão no Vercel Blob.
+            O tamanho do banco (Turso) só aparece quando a conexão da nuvem está ativa. O do
+            Vercel Blob depende do token de gravação.
           </p>
         </Card>
 
@@ -200,7 +240,7 @@ export default async function BackupPage({
         <Card className="flex h-full flex-col p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-slate-900">Banco na nuvem (Turso)</h2>
+              <h2 className="text-sm font-semibold text-slate-900">Turso</h2>
               <p className="mt-1 text-xs text-slate-500">
                 Endereço e token do banco libSQL usado na Vercel. Ficam fora do banco, no
                 arquivo <code>data/db-connection.json</code>.
@@ -208,12 +248,12 @@ export default async function BackupPage({
             </div>
             <span
               className={`inline-flex h-7 shrink-0 items-center rounded-lg px-2 text-xs font-semibold ring-1 ring-inset ${
-                url && token
+                tursoConfigured
                   ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                   : "bg-slate-100 text-slate-500 ring-slate-200"
               }`}
             >
-              {url && token ? "Configurado" : "Não configurado"}
+              {tursoConfigured ? "Configurado" : "Não configurado"}
             </span>
           </div>
 
@@ -275,7 +315,80 @@ export default async function BackupPage({
                 na tela.
               </p>
             </div>
-            <div className="border-t border-slate-200 pt-3">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
+              {url || token || blob || blobUrl || blobStore ? (
+                <button
+                  type="submit"
+                  formAction={clearDatabaseConnectionAction}
+                  className={`${buttonSecondary} mr-auto`}
+                >
+                  <Icon name="excluir" className="h-4 w-4" />
+                  Remover
+                </button>
+              ) : null}
+              <button type="submit" formAction={testDatabaseConnectionAction} className={buttonSecondary}>
+                <Icon name="olho" className="h-4 w-4" />
+                Testar conexão
+              </button>
+              <button type="submit" formAction={saveDatabaseConnectionAction} className={buttonPrimary}>
+                <Icon name="check" className="h-4 w-4" />
+                Salvar
+              </button>
+            </div>
+          </form>
+        </Card>
+
+        <Card className="flex h-full flex-col p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-slate-900">Vercel Blob</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Guarda as fotos, os prints e os vídeos anexados. O token começa com{" "}
+                <code>vercel_blob_rw_</code> e fica fora do banco.
+              </p>
+            </div>
+            <span
+              className={`inline-flex h-7 shrink-0 items-center rounded-lg px-2 text-xs font-semibold ring-1 ring-inset ${
+                blobConfigured
+                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                  : "bg-slate-100 text-slate-500 ring-slate-200"
+              }`}
+            >
+              {blobConfigured ? "Configurado" : "Não configurado"}
+            </span>
+          </div>
+
+          <dl className="mt-3 divide-y divide-slate-100 border-y border-slate-100 text-xs">
+            <div className="flex items-center justify-between gap-3 px-1 py-1.5">
+              <dt className="text-slate-600">Endereço do Blob Store</dt>
+              <dd className="min-w-0 truncate font-mono text-[11px] text-slate-900">
+                {displayUrl(blobUrl) || "—"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-1 py-1.5">
+              <dt className="text-slate-600">Blob Store</dt>
+              <dd className="min-w-0 truncate font-mono text-[11px] text-slate-900">
+                {blobStore || "—"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-1 py-1.5">
+              <dt className="text-slate-600">Token de gravação (envio de arquivos)</dt>
+              <dd className="shrink-0">
+                <span
+                  className={`inline-flex h-6 items-center rounded-md px-2 text-[11px] font-semibold ring-1 ring-inset ${
+                    blob
+                      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                      : "bg-amber-50 text-amber-700 ring-amber-200"
+                  }`}
+                >
+                  {blob ? "Configurado" : "Pendente"}
+                </span>
+              </dd>
+            </div>
+          </dl>
+
+          <form className="mt-3 flex-1 space-y-3">
+            <div>
               <label className={labelClass} htmlFor="blob_url">
                 Endereço do Blob Store (arquivos)
               </label>
@@ -321,25 +434,11 @@ export default async function BackupPage({
               />
               <p className="mt-1 text-xs text-slate-500">
                 Começa com <code>vercel_blob_rw_</code>. Sem ele o envio de arquivos para a
-                nuvem não funciona. Situação: {" "}
+                nuvem não funciona. Situação:{" "}
                 {blob ? `salvo (${source.blob})` : "ainda não informado"}.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
-              {url || token || blob || blobUrl || blobStore ? (
-                <button
-                  type="submit"
-                  formAction={clearDatabaseConnectionAction}
-                  className={`${buttonSecondary} mr-auto`}
-                >
-                  <Icon name="excluir" className="h-4 w-4" />
-                  Remover
-                </button>
-              ) : null}
-              <button type="submit" formAction={testDatabaseConnectionAction} className={buttonSecondary}>
-                <Icon name="olho" className="h-4 w-4" />
-                Testar conexão
-              </button>
               <button type="submit" formAction={saveDatabaseConnectionAction} className={buttonPrimary}>
                 <Icon name="check" className="h-4 w-4" />
                 Salvar
@@ -348,58 +447,56 @@ export default async function BackupPage({
           </form>
         </Card>
 
-        <Card className="h-full p-4">
-          <h2 className="text-sm font-semibold text-slate-900">O que muda na Vercel</h2>
+        <Card className="p-4 lg:col-span-2">
+          <h2 className="text-sm font-semibold text-slate-900">Status dos serviços</h2>
           <p className="mt-1 text-xs text-slate-500">
-            A Vercel não guarda o arquivo <code>data/helpdesk.db</code> e nem a pasta de
-            uploads. Por isso o banco vai para o Turso e os arquivos para o Blob.
+            Situação das duas contas da nuvem usadas pelo sistema aberto na Vercel.
           </p>
-          <dl className="mt-3 divide-y divide-slate-100 border-y border-slate-100 text-xs">
-            <div className="flex items-center justify-between gap-3 px-1 py-1.5">
-              <dt className="text-slate-600">Endereço do Blob Store</dt>
-              <dd className="min-w-0 truncate font-mono text-[11px] text-slate-900">
-                {displayUrl(blobUrl) || "—"}
-              </dd>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border border-slate-200 px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-sm font-semibold text-slate-800">Turso</dt>
+                <dd
+                  className={`inline-flex h-6 items-center rounded-md px-2 text-[11px] font-semibold ring-1 ring-inset ${
+                    tursoConfigured
+                      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                      : "bg-amber-50 text-amber-700 ring-amber-200"
+                  }`}
+                >
+                  {tursoConfigured ? "Configurado" : "Pendente"}
+                </dd>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                Banco: {databaseOrigin() === "turso" ? "Turso (nuvem)" : "SQLite local"} · schema{" "}
+                {schemaVersion} · {formatSize(tursoSize)}.
+              </p>
+              
             </div>
-            <div className="flex items-center justify-between gap-3 px-1 py-1.5">
-              <dt className="text-slate-600">Blob Store</dt>
-              <dd className="min-w-0 truncate font-mono text-[11px] text-slate-900">
-                {blobStore || "—"}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-3 px-1 py-1.5">
-              <dt className="text-slate-600">Token de gravação (envio de arquivos)</dt>
-              <dd className="shrink-0">
-                <span
+            <div className="rounded-lg border border-slate-200 px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-sm font-semibold text-slate-800">Vercel Blob</dt>
+                <dd
                   className={`inline-flex h-6 items-center rounded-md px-2 text-[11px] font-semibold ring-1 ring-inset ${
                     blob
                       ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                       : "bg-amber-50 text-amber-700 ring-amber-200"
                   }`}
                 >
-                  {blob ? "Configurado" : "Pendente"}
-                </span>
-              </dd>
+                  {blob ? "Token salvo" : "Sem token"}
+                </dd>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                {blobUrl ? displayUrl(blobUrl) : "Endereço não informado"} ·{" "}
+                {formatSize(blobSize)} em arquivos.
+              </p>
+              
             </div>
           </dl>
-          <ul className="mt-3 space-y-1.5 text-xs text-slate-600">
-            <li>
-              • No painel da Vercel, o Blob Store injeta <code>BLOB_READ_WRITE_TOKEN</code> e o
-              Turso injeta <code>TURSO_DATABASE_URL</code> e <code>TURSO_AUTH_TOKEN</code>.
-            </li>
-            <li>
-              • Na máquina local, rode <code>vercel env pull .env.local</code> para usar as
-              mesmas credenciais.
-            </li>
-            <li>
-              • O Blob Store precisa ser <strong>público</strong>: as fotos e os anexos são
-              abertos pela URL devolvida no upload.
-            </li>
-            <li>
-              • Enquanto a camada de dados não for migrada para o Turso, o sistema continua no
-              SQLite local. A migração é feita em etapas.
-            </li>
-          </ul>
+          <p className="mt-3 text-xs text-slate-500">
+            Na Vercel, o Blob Store injeta <code>BLOB_READ_WRITE_TOKEN</code> e o Turso injeta{" "}
+            <code>TURSO_DATABASE_URL</code> e <code>TURSO_AUTH_TOKEN</code>. Na máquina local,
+            rode <code>vercel env pull .env.local</code> para usar as mesmas credenciais.
+          </p>
         </Card>
       </div>
 

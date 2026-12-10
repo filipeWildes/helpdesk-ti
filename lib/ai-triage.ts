@@ -20,6 +20,7 @@ import {
   aiProviderPriority,
   aiProviderTimeouts,
   getAiApiKey,
+  isAiProviderEnabled,
   listAiApiKeys,
   type AiProviderChoice,
   type AiTask,
@@ -190,7 +191,12 @@ function baseUrlFor(provider: AiProvider): string {
 }
 
 /** Configuração de um provedor específico; `null` quando ele não pode ser usado. */
-function configForProvider(provider: AiProvider): AiTriageConfig | null {
+function configForProvider(
+  provider: AiProvider,
+  options: { ignoreDisabled?: boolean } = {},
+): AiTriageConfig | null {
+  // Uma I.A. desativada na tela de status não analisa nada.
+  if (!options.ignoreDisabled && !isAiProviderEnabled(provider)) return null;
   // A IA do Copilot não usa chave: usa a conta Microsoft do administrador
   // primário, com as permissões delegadas já concedidas no Entra ID.
   if (provider === "copilot") {
@@ -264,6 +270,14 @@ export function aiTriageConfig(task: AiTask = "chamados"): AiTriageConfig | null
   return aiTriageConfigs(task)[0] ?? null;
 }
 
+/**
+ * Configuração de uma I.A. específica para o teste da tela de status, mesmo quando
+ * ela está desativada. `null` quando falta a chave ou a conta Microsoft.
+ */
+export function aiProviderTestConfig(provider: AiProvider): AiTriageConfig | null {
+  return configForProvider(provider, { ignoreDisabled: true });
+}
+
 export interface AiProviderStatus {
   provider: AiProvider;
   ready: boolean;
@@ -273,6 +287,14 @@ export interface AiProviderStatus {
 
 /** Se o provedor pode ser usado agora e o que falta quando não pode. */
 export function aiProviderStatus(provider: AiProvider): AiProviderStatus {
+  if (!isAiProviderEnabled(provider)) {
+    return {
+      provider,
+      ready: false,
+      source: null,
+      reason: "Desativada pelo administrador na tela de status dos serviços de I.A.",
+    };
+  }
   if (provider === "copilot") {
     return primaryMicrosoftUserId()
       ? {

@@ -13,7 +13,7 @@ const DB_FILE = path.join(DATA_DIR, "helpdesk.db");
  * passo condicionado à versão (`if (version < 3) ...`) e incrementar esta constante.
  * O controle fica no `PRAGMA user_version`, gravado dentro da mesma transação da migração.
  */
-const SCHEMA_VERSION = 50;
+const SCHEMA_VERSION = 51;
 
 type GlobalWithDb = typeof globalThis & { __helpdeskDb?: DatabaseSync };
 const globalRef = globalThis as GlobalWithDb;
@@ -212,6 +212,7 @@ function migrate(db: DatabaseSync) {
     if (version < 48) upgradeToV48(db);
     if (version < 49) upgradeToV49(db);
     if (version < 50) upgradeToV50(db);
+    if (version < 51) upgradeToV51(db);
     markSchemaVersion(db, SCHEMA_VERSION);
     db.exec("COMMIT");
   } catch (error) {
@@ -2096,6 +2097,16 @@ function upgradeToV47(db: DatabaseSync) {
  * pedaços de 1 MB. Eles ficam nestas duas tabelas até a restauração terminar; as tabelas
  * não entram no arquivo exportado (ver SKIP_TABLES em lib/backup.ts).
  */
+/**
+ * v51 — lixeira dos rascunhos: o rascunho excluído da lista do usuário recebe
+ * `ticket_drafts.deleted_at` e passa para a aba Rascunhos Excluídos da Lixeira.
+ */
+function upgradeToV51(db: DatabaseSync) {
+  if (tableExists(db, "ticket_drafts") && !columnExists(db, "ticket_drafts", "deleted_at")) {
+    db.exec("ALTER TABLE ticket_drafts ADD COLUMN deleted_at TEXT");
+  }
+}
+
 function upgradeToV50(db: DatabaseSync) {
   db.exec(
     `CREATE TABLE IF NOT EXISTS backup_uploads (

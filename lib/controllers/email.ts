@@ -420,6 +420,8 @@ export async function previewEmailAction(formData: FormData): Promise<void> {
   // O administrador primário envia pelo remetente configurado; os demais, pelo
   // e-mail do próprio cadastro.
   const sender = senderForUser(admin);
+  // Conta sem e-mail no cadastro não envia: o remetente configurado não é reserva.
+  if (!sender) redirect(`${EMAIL_DRAFTS_PATH}?erro=sem-remetente`);
   const content = await composeEmailBody({
     type,
     areaLabel,
@@ -489,7 +491,8 @@ export async function regenerateEmailAction(formData: FormData): Promise<void> {
   if (newFiles.length) addEmailMessageAttachments(id, newFiles);
   const attachments = [...message.attachments.map(attachmentFile), ...newFiles];
 
-  const sender = senderForUser(admin) || message.sender;
+  const sender = senderForUser(admin);
+  if (!sender) redirect(`${EMAIL_PATH}/previa/${id}?erro=sem-remetente`);
   const content = await composeEmailBody({
     type,
     areaLabel,
@@ -652,7 +655,8 @@ export async function sendEmailAction(formData: FormData): Promise<void> {
   const cc = message.recipients.filter((recipient) => recipient.kind === "cc");
   // O remetente é resolvido agora pelo papel de quem envia: o valor guardado na
   // prévia pode ter sido gerado por outro administrador.
-  const sender = senderForUser(admin) || message.sender;
+  const sender = senderForUser(admin);
+  if (!sender) redirect(`${EMAIL_PATH}/previa/${message.id}?erro=sem-remetente`);
 
   const result = await sendEmailViaGraph({
     subject: message.subject,

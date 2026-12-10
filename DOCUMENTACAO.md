@@ -1168,6 +1168,20 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 156 — Dashboard, rascunhos na lixeira, relatórios e telas de configuração
+
+- **Rota `/dashboard`**: o painel de quadros saiu de `/painel-2` e agora abre em `/dashboard`; o item do menu aponta para o endereço novo. O caminho antigo não existe mais.
+- **Rascunhos no menu de Chamados**: a cascata **Chamados** passou a ter **Lista de Chamados**, **Rascunhos** e **Lixeira**. A lista de rascunhos deixou de ser uma aba da Lixeira.
+- **Lixeira dos rascunhos**: excluir um rascunho agora só o move para a lixeira (coluna `ticket_drafts.deleted_at`, schema 51). Ele aparece na aba **Rascunhos Excluídos** de `/chamados/excluidos/rascunhos`, com **Restaurar** e **Excluir em definitivo**. Só a exclusão definitiva apaga o registro e os anexos. O administrador vê a lixeira de todos.
+- **Abas renomeadas**: na Lixeira de chamados, **Rascunhos** passou a **Rascunhos Excluídos**; na Lixeira de e-mails, **Mensagens excluídas** passou a **Rascunhos Excluídos**.
+- **Relatórios**: o hub `/relatorios` ficou só com **Abrir relatório**; o botão **Baixar CSV** existe apenas dentro de cada relatório, junto de **Exportar CSV**. Os botões de voltar **← Relatórios** saíram das quatro telas de relatório.
+- **Banco de dados**: o quadro **Banco na nuvem (Turso)** virou dois quadros, **Turso** e **Vercel Blob**, cada um com os próprios campos, o próprio selo e o próprio **Salvar**. O quadro **O que muda na Vercel** saiu e entrou **Status dos serviços**, com a situação do Turso e do Vercel Blob.
+- **Tamanhos**: o campo **Tamanho do banco em disco** saiu. Entraram **Tamanho do banco (Turso)** (páginas × tamanho da página do banco em uso) e **Tamanho do banco (Vercel Blob)** (soma dos arquivos lidos com o token de gravação).
+- **Restauração com quadro de carregamento**: ao confirmar, a tela mostra um quadro fixo com roda de carregamento, o texto “Restaurando o banco de dados…” e a barra de progresso até o fim.
+- **E-mail remetente**: o campo **E-mail remetente de reserva** passou a **E-mail remetente** e continua editável apenas pelo administrador primário. Conta sem e-mail no cadastro não envia mais e-mail pelo endereço configurado: a prévia e o envio param com a mensagem `sem-remetente`.
+- **I.A.**: o quadro **Análise de chamados por IA** virou **Status dos serviços de I.A.**, com uma linha por provedor, **Testar** individual (rota `/api/ai-test/provider`) e **Ativar/Desativar** individual (preferência `ai_disabled_providers`). Uma I.A. desativada não analisa nada, mas mantém a chave e a prioridade. O quadro **Legenda: qual I.A. analisa qual serviço** e as linhas **Ordem efetiva agora:** saíram.
+- Validação: `npx tsc --noEmit` e `npx next build` passaram. Na instância 3001, `/dashboard`, `/chamados/rascunhos`, `/chamados/excluidos`, `/chamados/excluidos/rascunhos`, `/relatorios`, `/relatorios/chamados`, `/relatorios/equipamentos`, `/admin/backup`, `/admin/configuracoes/ia` e `/admin/email/configuracoes` responderam 200. Um rascunho de teste apareceu na lista de rascunhos, saiu dela ao receber `deleted_at` e apareceu na aba Rascunhos Excluídos com **Restaurar** e **Excluir em definitivo**; o registro foi apagado depois do teste.
+
 ### Rodada 155 — Restauração em pedaços: fim do erro 413 na Vercel
 
 - **Erro**: `413 FUNCTION_PAYLOAD_TOO_LARGE` ao restaurar o arquivo exportado. A Vercel recusa requisições acima de 4,5 MB antes de elas chegarem ao sistema, e um backup com fotos e vídeos passa disso com facilidade.

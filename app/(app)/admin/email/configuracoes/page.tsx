@@ -44,7 +44,7 @@ const OK_MESSAGES: Record<string, string> = {
   "destinatario-atualizado": "Destinatário atualizado.",
   "destinatario-removido": "Destinatário removido do modelo.",
   remetente:
-    "E-mail remetente de reserva salvo. Ele vale para os envios e fica como reserva quando o cadastro não tem e-mail.",
+    "E-mail remetente salvo. O administrador primário envia por este endereço; os demais usam o e-mail do próprio cadastro.",
   instrucoes:
     "Prompt da análise dos e-mails salvo. A IA passa a usá-lo ao ler os e-mails.",
   intervalo: "Intervalo entre análises salvo. Com a análise automática ligada, uma verificação roda no máximo uma vez a cada intervalo.",
@@ -87,7 +87,7 @@ export default async function EmailSettingsPage({
   const params = await searchParams;
   const ok = typeof params.ok === "string" ? params.ok : "";
   const erro = typeof params.erro === "string" ? params.erro : "";
-  // O e-mail remetente de reserva só é habilitado com as credenciais do Graph
+  // O e-mail remetente só é habilitado com as credenciais do Graph
   // cadastradas e autenticando (tenant, aplicativo e segredo aceitos pelo login).
   const credentials = emailCredentials();
   const canEditSender = isPrimaryAdmin(admin);
@@ -121,13 +121,13 @@ export default async function EmailSettingsPage({
         <Card className="h-full p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-slate-900">E-mail remetente de reserva</h2>
+              <h2 className="font-semibold text-slate-900">E-mail remetente</h2>
               <p className="mt-1 text-xs text-slate-500">
                 O administrador primário envia por este endereço e é o único que pode alterá-lo.
                 Os demais administradores não editam o campo e enviam com o e-mail do próprio
                 cadastro (o seu é{" "}
-                <span className="font-medium">{admin.email || "não informado"}</span>); este
-                endereço fica como reserva quando o cadastro não tem e-mail.
+                <span className="font-medium">{admin.email || "não informado"}</span>). Conta
+                sem e-mail no cadastro não envia: este endereço não é usado como reserva.
               </p>
             </div>
             <span

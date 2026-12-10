@@ -83,6 +83,31 @@ export function BackupRestore() {
         void send();
       }}
     >
+      {busy ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 text-center shadow-2xl">
+            <span className="mx-auto block h-10 w-10 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
+            <p className="mt-4 text-sm font-semibold text-slate-900">
+              Restaurando o banco de dados…
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Não feche esta janela. O arquivo é enviado em pedaços e o banco é substituído no
+              fim.
+            </p>
+            <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full bg-indigo-500 transition-all"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+            <p className="mt-1 text-xs font-medium tabular-nums text-slate-600">{progress}%</p>
+          </div>
+        </div>
+      ) : null}
       <div>
         <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="backup">
           Arquivo de backup (.json)

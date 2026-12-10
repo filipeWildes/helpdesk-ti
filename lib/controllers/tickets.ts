@@ -17,7 +17,7 @@ import { findFormOption, getTicket, listChannels, listEquipment, listEquipmentBy
 import { logActivity } from "../activity";
 import { removeUpload, saveAttachments } from "../uploads";
 import { requestHost } from "../request-host";
-import { createTicketDraft, deleteTicketDraft, deleteUserDrafts, getTicketDraft, markTicketDraftSaved, updateTicketDraftPayload, type TicketDraftPayload } from "../ticket-drafts";
+import { createTicketDraft, deleteTicketDraft, deleteUserDrafts, getTicketDraft, markTicketDraftSaved, restoreTicketDraft, trashTicketDraft, updateTicketDraftPayload, type TicketDraftPayload } from "../ticket-drafts";
 import {
   classifyTicketText,
   describeIntake,
@@ -881,7 +881,10 @@ export async function purgeTicketAction(formData: FormData): Promise<void> {
   redirect("/chamados/excluidos?ok=excluido");
 }
 
-/** Apaga um rascunho (e os anexos) a pedido do próprio autor. */
+/**
+ * Exclusão a pedido do próprio autor: o rascunho sai da lista e passa para a
+ * lixeira, na aba Rascunhos Excluídos. Nada é apagado ainda.
+ */
 
 export async function deleteTicketDraftAction(formData: FormData): Promise<void> {
   const user = await requireUser();
@@ -890,9 +893,9 @@ export async function deleteTicketDraftAction(formData: FormData): Promise<void>
   if (!draft || draft.createdBy !== user.id) redirect("/chamados/rascunhos");
   logActivity({
     kind: "chamado",
-    action: "Rascunho excluído",
-    summary: `Rascunho de chamado excluído: ${draft.payload.subject}`,
-    detail: `Solicitante: ${draft.payload.requesterName} · ${draft.payload.teamName} · anexos apagados: ${draft.attachments.length} · o chamado não chegou a ser aberto.`,
+    action: "Rascunho movido para a lixeira",
+    summary: `Rascunho de chamado movido para a lixeira: ${draft.payload.subject}`,
+    detail: `Solicitante: ${draft.payload.requesterName} · ${draft.payload.teamName} · anexos preservados: ${draft.attachments.length} · pode ser restaurado na aba Rascunhos Excluídos.`,
     actorId: user.id,
     actorName: user.name,
     userId: draft.requesterId,
@@ -903,10 +906,65 @@ export async function deleteTicketDraftAction(formData: FormData): Promise<void>
     equipmentName: draft.payload.equipmentName,
     priority: draft.payload.priority,
   });
-  deleteTicketDraft(draft.id);
+  trashTicketDraft(draft.id);
   revalidatePath("/chamados/rascunhos");
-  revalidatePath("/chamados");
-  redirect("/chamados/rascunhos");
+  revalidatePath("/chamados/excluidos/rascunhos");
+  revalidatePath("/chamados/excluidos");
+  redirect("/chamados/rascunhos?ok=movido");
+}
+
+/** Devolve o rascunho excluído para a lista de rascunhos do autor. */
+
+export async function restoreTicketDraftAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const isAdmin = user.role === "admin";
+  const draftId = Number(formData.get("draft_id") ?? 0);
+  const draft = getTicketDraft(draftId);
+  if (!draft || (!isAdmin && draft.createdBy !== user.id)) {
+    redirect("/chamados/excluidos/rascunhos");
+  }
+  logActivity({
+    kind: "chamado",
+    action: "Rascunho restaurado",
+    summary: `Rascunho de chamado restaurado: ${draft.payload.subject}`,
+    detail: `Devolvido à lista de rascunhos por ${user.name}.`,
+    actorId: user.id,
+    actorName: user.name,
+    userId: draft.requesterId,
+    userName: draft.payload.requesterName,
+    priority: draft.payload.priority,
+  });
+  restoreTicketDraft(draft.id);
+  revalidatePath("/chamados/rascunhos");
+  revalidatePath("/chamados/excluidos");
+  redirect("/chamados/excluidos/rascunhos?ok=restaurado");
+}
+
+/** Apaga o rascunho da lixeira e os arquivos enviados, em definitivo. */
+
+export async function purgeTicketDraftAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const isAdmin = user.role === "admin";
+  const draftId = Number(formData.get("draft_id") ?? 0);
+  const draft = getTicketDraft(draftId);
+  if (!draft || (!isAdmin && draft.createdBy !== user.id)) {
+    redirect("/chamados/excluidos/rascunhos");
+  }
+  logActivity({
+    kind: "chamado",
+    action: "Rascunho excluído em definitivo",
+    summary: `Rascunho de chamado excluído em definitivo: ${draft.payload.subject}`,
+    detail: `Anexos apagados: ${draft.attachments.length} · o chamado não chegou a ser aberto.`,
+    actorId: user.id,
+    actorName: user.name,
+    userId: draft.requesterId,
+    userName: draft.payload.requesterName,
+    priority: draft.payload.priority,
+  });
+  deleteTicketDraft(draft.id, { removeFiles: true });
+  revalidatePath("/chamados/excluidos/rascunhos");
+  revalidatePath("/chamados/excluidos");
+  redirect("/chamados/excluidos/rascunhos?ok=excluido");
 }
 
 /** O solicitante ajusta título, descrição e enquadramento do próprio chamado enquanto ele está ativo. */

@@ -20,10 +20,10 @@ interface NavItem {
 const items: NavItem[] = [
   { href: "/", label: "Painel", icon: "painel", isActive: (p) => p === "/" },
   {
-    href: "/painel-2",
+    href: "/dashboard",
     label: "Dashboard",
     icon: "painel",
-    isActive: (p) => p.startsWith("/painel-2"),
+    isActive: (p) => p.startsWith("/dashboard"),
   },
 ];
 
@@ -41,6 +41,14 @@ const emailInboxItem: NavItem = {
   label: "Caixa de entrada",
   icon: "email",
   isActive: (p) => p.startsWith("/admin/email/entrada"),
+};
+
+/** Rascunhos salvos: ficam aqui até o usuário enviar ou excluir. */
+const draftsItem: NavItem = {
+  href: "/chamados/rascunhos",
+  label: "Rascunhos",
+  icon: "editar",
+  isActive: (p) => p.startsWith("/chamados/rascunhos"),
 };
 
 /** Chamados excluídos: cada usuário vê a própria caixa; o administrador vê a de todos. */
@@ -399,6 +407,7 @@ export function Sidebar({
               <NavLinkItem item={ticketsListItem} pathname={pathname}>
                 <SidebarCountBadge initialCount={unreadCount} role={user.role} field="unread" />
               </NavLinkItem>
+              <NavLinkItem item={draftsItem} pathname={pathname} />
               <NavLinkItem item={deletedItem} pathname={pathname} />
             </div>
           ) : null}

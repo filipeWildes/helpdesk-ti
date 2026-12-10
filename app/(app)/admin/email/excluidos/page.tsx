@@ -77,7 +77,7 @@ export default async function EmailDeletedPage({
         tabs={[
           {
             href: "/admin/email/excluidos",
-            label: "Mensagens excluídas",
+            label: "Rascunhos Excluídos",
             count: all.length,
             active: true,
           },

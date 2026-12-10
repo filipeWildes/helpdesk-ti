@@ -6,11 +6,7 @@ import {
   setAiTriageAction,
 } from "@/lib/actions";
 import { isPrimaryAdmin, requireAdmin } from "@/lib/auth";
-import {
-  aiProviderStatus,
-  aiTriageConfig,
-  aiTriageConfigs,
-} from "@/lib/ai-triage";
+import { aiProviderFromKey, aiProviderStatus, aiTriageConfig } from "@/lib/ai-triage";
 import { emailCredentials } from "@/lib/email";
 import { microsoftConnection } from "@/lib/microsoft";
 import {
@@ -22,6 +18,7 @@ import {
   aiProviderPriority,
   aiProviderTimeouts,
   aiProviderLabel,
+  isAiProviderEnabled,
   isAiTriageEnabled,
   isMicrosoftConfigListed,
   listAiApiKeys,
@@ -29,7 +26,7 @@ import {
 } from "@/lib/settings";
 import { AiKeysList } from "@/components/ai-keys-list";
 import { AiTimeoutInput } from "@/components/ai-timeout-input";
-import { AiTestDialog } from "@/components/ai-test-dialog";
+import { AiServicesStatus } from "@/components/ai-services-status";
 import { ConfirmAction } from "@/components/confirm-action";
 import {
   MicrosoftAccountFields,
@@ -72,6 +69,9 @@ const OK_MESSAGES: Record<string, string> = {
   "config-microsoft-removida":
     "Configuração da Microsoft removida da lista. A conta, o prompt e as credenciais continuam guardados.",
   provedores: "Prioridade e tempo de espera das I.As de cada serviço salvos.",
+  "servico-ativado": "Serviço de I.A. ativado. Ele volta a analisar conforme a prioridade salva.",
+  "servico-desativado":
+    "Serviço de I.A. desativado. A chave e a prioridade continuam salvas; ele só volta a analisar quando for ativado.",
 };
 
 export default async function AiSettingsPage({
@@ -108,19 +108,19 @@ export default async function AiSettingsPage({
     ...provider,
     ...aiProviderStatus(provider.value),
   }));
-  const taskProviders = AI_TASKS.map((task) => {
-    const priority = aiProviderPriority(task.value);
-    const timeouts = aiProviderTimeouts(task.value);
-    const configs = aiTriageConfigs(task.value);
-    return {
-      task,
-      priority,
-      timeouts,
-      chainLabel: configs.length
-        ? `${configs.map((config) => aiProviderLabel(config.provider)).join(" → ")} → regras locais`
-        : "Regras locais (nenhuma I.A. disponível)",
-    };
-  });
+  const taskProviders = AI_TASKS.map((task) => ({
+    task,
+    priority: aiProviderPriority(task.value),
+    timeouts: aiProviderTimeouts(task.value),
+  }));
+  // Cada I.A. da tela tem o próprio teste e o próprio botão de ativar/desativar.
+  const services = providerStatuses.map((provider) => ({
+    ...provider,
+    disabled: !isAiProviderEnabled(provider.value),
+    keys: keys.filter(
+      (entry) => (aiProviderFromKey(entry.key) ?? "openai") === provider.value,
+    ).length,
+  }));
 
   return (
     <>
@@ -203,10 +203,11 @@ export default async function AiSettingsPage({
         <Card className="h-full p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="font-semibold text-slate-900">Análise de chamados por IA</h2>
+              <h2 className="font-semibold text-slate-900">Status dos serviços de I.A.</h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Gera o título e enquadra categoria, criticidade, prioridade, fila e equipamento.
-                Desativada, o sistema usa apenas as regras locais.
+                Cada I.A. cadastrada em Configurações de API pode ser testada sozinha e
+                desativada sem apagar a chave. Sem nenhuma disponível, o sistema usa as regras
+                locais.
               </p>
             </div>
             <span
@@ -222,20 +223,7 @@ export default async function AiSettingsPage({
             </span>
           </div>
 
-          <dl className="mt-3 grid gap-x-6 gap-y-1 border-t border-slate-100 pt-3 text-xs sm:grid-cols-2">
-            <div className="flex flex-wrap justify-between gap-2">
-              <dt className="text-slate-500">Situação</dt>
-              <dd className="font-medium text-slate-800">
-                {enabled ? "Ativada pelo administrador" : "Desativada pelo administrador"}
-              </dd>
-            </div>
-            <div className="flex flex-wrap justify-between gap-2">
-              <dt className="text-slate-500">Provedor</dt>
-              <dd className="font-medium text-slate-800">
-                {config ? aiProviderLabel(config.provider) : "Nenhum provedor configurado"}
-              </dd>
-            </div>
-          </dl>
+          <AiServicesStatus services={services} />
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
             <p className="min-w-0 text-xs text-slate-500">
@@ -246,7 +234,6 @@ export default async function AiSettingsPage({
               . Desativada, a abertura dos chamados segue apenas pelas regras locais.
             </p>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <AiTestDialog />
               <form action={setAiTriageAction}>
                 <input type="hidden" name="enabled" value={enabled ? "0" : "1"} />
                 <button type="submit" className={enabled ? buttonSecondary : buttonPrimary}>
@@ -432,7 +419,7 @@ export default async function AiSettingsPage({
           </div>
 
           <form action={setAiProvidersAction} className="mt-4 space-y-3">
-            {taskProviders.map(({ task, priority, timeouts, chainLabel }) => (
+            {taskProviders.map(({ task, priority, timeouts }) => (
               <div key={task.value} className="rounded-lg border border-slate-200 px-3 py-3">
                 <p className="text-sm font-semibold text-slate-800">{task.label}</p>
                 <p className="mt-0.5 text-xs text-slate-500">{task.note}</p>
@@ -477,10 +464,6 @@ export default async function AiSettingsPage({
                   Tempo de espera de cada I.A. antes de passar para a próxima (padrão: 30
                   segundos).
                 </p>
-                <p className="mt-2 text-xs text-slate-500">
-                  Ordem efetiva agora:{" "}
-                  <span className="font-medium text-slate-800">{chainLabel}</span>
-                </p>
               </div>
             ))}
             <div className="flex justify-end">
@@ -495,76 +478,6 @@ export default async function AiSettingsPage({
             prioridade vale para as próximas análises; os chamados já abertos não mudam.
           </p>
         </Card>
-
-        <Card className="p-4 lg:col-span-2">
-          <h2 className="font-semibold text-slate-900">Legenda: qual I.A. analisa qual serviço</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Todas as I.As abaixo atendem os três serviços. O que muda é o que cada uma precisa ter
-            pronto para responder — e, sem nenhuma disponível, as regras locais assumem.
-          </p>
-          <div className="table-scroll mt-3 overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200/70 text-sm [&_td]:border-r [&_td]:border-slate-100 [&_td:last-child]:border-r-0 [&_th]:border-r [&_th]:border-slate-100 [&_th:last-child]:border-r-0">
-              <thead>
-                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  <th className="px-3 py-2">I.A.</th>
-                  <th className="px-3 py-2">Chamados</th>
-                  <th className="px-3 py-2">E-mails</th>
-                  <th className="px-3 py-2">Chats do Teams</th>
-                  <th className="px-3 py-2">O que precisa estar pronto</th>
-                  <th className="px-3 py-2">Situação agora</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {providerStatuses.map((provider) => (
-                  <tr key={provider.value} className="align-top">
-                    <td className="px-3 py-2 font-medium text-slate-800">{provider.label}</td>
-                    <td className="px-3 py-2 text-emerald-700">Sim</td>
-                    <td className="px-3 py-2 text-emerald-700">Sim</td>
-                    <td className="px-3 py-2 text-emerald-700">Sim</td>
-                    <td className="px-3 py-2 text-xs">{provider.note}</td>
-                    <td className="px-3 py-2 text-xs">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold ${
-                          provider.ready
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-amber-50 text-amber-700"
-                        }`}
-                      >
-                        {provider.ready ? "Disponível" : "Indisponível"}
-                      </span>
-                      <span className="mt-1 block text-slate-500">{provider.reason}</span>
-                    </td>
-                  </tr>
-                ))}
-                <tr className="align-top">
-                  <td className="px-3 py-2 font-medium text-slate-800">
-                    Regras locais (sem IA)
-                  </td>
-                  <td className="px-3 py-2 text-emerald-700">Sim</td>
-                  <td className="px-3 py-2 text-emerald-700">Sim</td>
-                  <td className="px-3 py-2 text-emerald-700">Sim</td>
-                  <td className="px-3 py-2 text-xs">
-                    Palavras-chave do próprio sistema; o texto não sai do servidor.
-                  </td>
-                  <td className="px-3 py-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                      Sempre disponível
-                    </span>
-                    <span className="mt-1 block text-slate-500">
-                      Entra como base e como último recurso.
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-3 text-xs text-slate-500">
-            Copilot usa a conta Microsoft do administrador primário, sem chave. Gemini, OpenAI e
-            Anthropic usam a chave salva na lista de configurações de API ou a variável de ambiente
-            do provedor. A ordem escolhida acima é tentada de cima para baixo em cada análise.
-          </p>
-        </Card>
-
 
         <Card className="p-4 lg:col-span-2">
           <h2 className="font-semibold text-slate-900">Triagem sem IA</h2>

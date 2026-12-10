@@ -27,6 +27,8 @@ import {
   listAiApiKeys,
   removeAiApiKey,
   AI_TASKS,
+  AI_PROVIDERS,
+  setAiProviderEnabled,
   setAiProviderPriority,
   setAiProviderTimeouts,
   setMicrosoftConfigListed,
@@ -35,6 +37,7 @@ import {
   setTeamsIntakeInstructions,
   updateAiApiKey,
   aiProviderLabel,
+  type AiProviderChoice,
 } from "../settings";
 
 export async function setAiTriageAction(formData: FormData): Promise<void> {
@@ -60,6 +63,28 @@ export async function setAiTriageAction(formData: FormData): Promise<void> {
 
 /** Caminho da tela de configuração, reusado nas ações da lista de chaves. */
 const AI_SETTINGS_PATH = "/admin/configuracoes/ia";
+
+/** Liga ou desliga uma I.A. do quadro de status dos serviços, sem apagar a chave. */
+export async function setAiProviderEnabledAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const provider = String(formData.get("provider") ?? "").trim();
+  const enabled = String(formData.get("enabled") ?? "") === "1";
+  const known = AI_PROVIDERS.find((item) => item.value === provider);
+  if (!known) redirect(`${AI_SETTINGS_PATH}?erro=provedor`);
+
+  setAiProviderEnabled(provider as AiProviderChoice, enabled);
+  logActivity({
+    kind: "sistema",
+    action: "Configuração",
+    summary: `Serviço de I.A. ${known.label} ${enabled ? "ativado" : "desativado"}`,
+    detail: `${enabled ? "Ativado" : "Desativado"} por ${admin.name}. A chave e a prioridade salvas não mudam.`,
+    actorId: admin.id,
+    actorName: admin.name,
+  });
+
+  revalidateAiSettings();
+  redirect(`${AI_SETTINGS_PATH}?ok=${enabled ? "servico-ativado" : "servico-desativado"}`);
+}
 
 /** Tira a configuração da Microsoft da lista; o que está salvo não é apagado. */
 export async function removeMicrosoftConfigAction(): Promise<void> {

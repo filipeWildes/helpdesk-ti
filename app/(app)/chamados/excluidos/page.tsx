@@ -2,7 +2,7 @@ import Link from "next/link";
 import { purgeTicketAction, restoreTicketAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
 import { listTickets } from "@/lib/queries";
-import { countTicketDrafts } from "@/lib/ticket-drafts";
+import { countDeletedTicketDrafts } from "@/lib/ticket-drafts";
 import { branchScope } from "@/lib/branch-scope";
 import { Card, EmptyState, ListHeader, PageHeader, StatusBadge, inputClass } from "@/components/ui";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
@@ -45,7 +45,7 @@ export default async function DeletedTicketsPage({
     order: "desc",
     limit: 300,
   });
-  const draftsCount = countTicketDrafts(user.id);
+  const draftsCount = countDeletedTicketDrafts(user.id);
   const tickets = allTickets.filter(
     (ticket) =>
       (!statusFilter || ticket.status === statusFilter) &&
@@ -71,12 +71,12 @@ export default async function DeletedTicketsPage({
                 allTickets.length === 1 ? "chamado excluído" : "chamados excluídos"
               } · ${draftsCount} ${
                 draftsCount === 1 ? "rascunho" : "rascunhos"
-              } salvos · o registro permanece no banco.`
+              } na lixeira · o registro permanece no banco.`
             : `${allTickets.length} ${
                 allTickets.length === 1
                   ? "chamado excluído por você"
                   : "chamados excluídos por você"
-              } · ${draftsCount} ${draftsCount === 1 ? "rascunho" : "rascunhos"} salvos.`
+              } · ${draftsCount} ${draftsCount === 1 ? "rascunho excluído" : "rascunhos excluídos"} na lixeira.`
         }
       />
 
@@ -130,7 +130,12 @@ export default async function DeletedTicketsPage({
             count: allTickets.length,
             active: true,
           },
-          { href: "/chamados/rascunhos", label: "Rascunhos", count: draftsCount, active: false },
+          {
+            href: "/chamados/excluidos/rascunhos",
+            label: "Rascunhos Excluídos",
+            count: draftsCount,
+            active: false,
+          },
         ]}
       />
 

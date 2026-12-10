@@ -78,22 +78,24 @@ export function emailCredentials(): EmailCredentials {
  *
  * O administrador primário envia pelo e-mail remetente configurado em
  * Administração → Configurações → E-mail — o campo que só ele pode alterar. Os
- * demais administradores enviam pelo e-mail do próprio cadastro e o endereço
- * configurado serve apenas como reserva quando o cadastro não tem e-mail.
+ * demais administradores enviam pelo e-mail do próprio cadastro.
+ *
+ * Conta sem e-mail no cadastro não envia: o e-mail remetente configurado não é
+ * usado como reserva. O chamador avisa o usuário e não cria nem envia a mensagem.
  */
 export function senderForUser(user: {
   email?: string | null;
   is_primary?: number | boolean;
 }): string {
   const own = (user.email ?? "").trim();
-  const configured = emailCredentials().sender;
-  return user.is_primary ? configured || own : own || configured;
+  if (user.is_primary) return emailCredentials().sender.trim() || own;
+  return own;
 }
 
 /**
  * Grava as credenciais. O segredo só é substituído quando um valor novo é enviado,
  * então salvar a tela sem redigitar o segredo mantém o que já estava configurado. O
- * e-mail remetente de reserva ficou em Configurações de e-mail.
+ * e-mail remetente ficou em Configurações de e-mail.
  */
 export function saveEmailCredentials(input: {
   tenantId: string;

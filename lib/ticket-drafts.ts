@@ -68,6 +68,8 @@ export interface TicketDraft {
   createdAt: string;
   /** Rascunho salvo de propósito pelo usuário; os temporários da revisão ficam em 0. */
   saved: boolean;
+  /** Data da exclusão: preenchida só quando o rascunho está na lixeira. */
+  deletedAt: string | null;
   payload: TicketDraftPayload;
   attachments: TicketDraftAttachment[];
 }
@@ -78,6 +80,7 @@ interface DraftRow {
   requester_id: number;
   payload: string;
   saved: number;
+  deleted_at: string | null;
   created_at: string;
 }
 
@@ -145,6 +148,7 @@ export function getTicketDraft(id: number): TicketDraft | undefined {
     requesterId: row.requester_id,
     createdAt: row.created_at,
     saved: row.saved === 1,
+    deletedAt: row.deleted_at ?? null,
     payload: JSON.parse(row.payload) as TicketDraftPayload,
     attachments: attachments.map((attachment) => ({
       fileName: attachment.file_name,
@@ -157,14 +161,32 @@ export function getTicketDraft(id: number): TicketDraft | undefined {
 
 /**
  * Rascunhos salvos de propósito, do mais recente para o mais antigo (do autor ou de
- * todos). O rascunho temporário criado para a tela de revisão não entra na lista.
+ * todos). O rascunho temporário da revisão e os excluídos não entram na lista.
  */
 export function listTicketDrafts(createdBy?: number): TicketDraft[] {
   const rows = getDb()
     .prepare(
       `SELECT id FROM ticket_drafts
-        WHERE saved = 1 ${createdBy ? "AND created_by = ?" : ""}
+        WHERE saved = 1 AND deleted_at IS NULL ${createdBy ? "AND created_by = ?" : ""}
         ORDER BY created_at DESC, id DESC`,
+    )
+    .all(...(createdBy ? [createdBy] : [])) as unknown as Array<{ id: number }>;
+  return rows.flatMap((row) => {
+    const draft = getTicketDraft(row.id);
+    return draft ? [draft] : [];
+  });
+}
+
+/**
+ * Rascunhos excluídos (lixeira), do mais recente para o mais antigo. Sem `createdBy`
+ * o administrador vê a lixeira de todos.
+ */
+export function listDeletedTicketDrafts(createdBy?: number): TicketDraft[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT id FROM ticket_drafts
+        WHERE deleted_at IS NOT NULL ${createdBy ? "AND created_by = ?" : ""}
+        ORDER BY deleted_at DESC, id DESC`,
     )
     .all(...(createdBy ? [createdBy] : [])) as unknown as Array<{ id: number }>;
   return rows.flatMap((row) => {
@@ -177,7 +199,20 @@ export function listTicketDrafts(createdBy?: number): TicketDraft[] {
 export function countTicketDrafts(createdBy: number): number {
   return (
     getDb()
-      .prepare("SELECT COUNT(*) AS total FROM ticket_drafts WHERE saved = 1 AND created_by = ?")
+      .prepare(
+        "SELECT COUNT(*) AS total FROM ticket_drafts WHERE saved = 1 AND deleted_at IS NULL AND created_by = ?",
+      )
+      .get(createdBy) as { total: number }
+  ).total;
+}
+
+/** Quantos rascunhos deste usuário estão na lixeira. */
+export function countDeletedTicketDrafts(createdBy: number): number {
+  return (
+    getDb()
+      .prepare(
+        "SELECT COUNT(*) AS total FROM ticket_drafts WHERE deleted_at IS NOT NULL AND created_by = ?",
+      )
       .get(createdBy) as { total: number }
   ).total;
 }
@@ -192,6 +227,18 @@ export function updateTicketDraftPayload(id: number, payload: TicketDraftPayload
 /** Marca o rascunho como salvo, para ele aparecer na lista de rascunhos. */
 export function markTicketDraftSaved(id: number): void {
   getDb().prepare("UPDATE ticket_drafts SET saved = 1 WHERE id = ?").run(id);
+}
+
+/** Move o rascunho para a lixeira, preservando o conteúdo e os anexos. */
+export function trashTicketDraft(id: number): void {
+  getDb()
+    .prepare("UPDATE ticket_drafts SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL")
+    .run(new Date().toISOString(), id);
+}
+
+/** Devolve o rascunho da lixeira para a lista de rascunhos do usuário. */
+export function restoreTicketDraft(id: number): void {
+  getDb().prepare("UPDATE ticket_drafts SET deleted_at = NULL WHERE id = ?").run(id);
 }
 
 /**

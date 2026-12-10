@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { deleteTicketDraftAction } from "@/lib/actions";
-import { countDeletedTickets, listChannels, listPriorities } from "@/lib/queries";
+import { listChannels, listPriorities } from "@/lib/queries";
 import { listTicketDrafts, getTicketDraft } from "@/lib/ticket-drafts";
 import { ConfirmAction } from "@/components/confirm-action";
 import { PriorityBadge } from "@/components/priority-badge";
 import { TicketDraftModals } from "@/components/ticket-draft-modals";
 import { Card, EmptyState, ListHeader, PageHeader, inputClass } from "@/components/ui";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
-import { LixeiraTabs } from "@/components/lixeira-tabs";
 import { Icon } from "@/components/icons";
 import { formatDateTime } from "@/lib/types";
 
@@ -25,7 +24,6 @@ export default async function TicketDraftsPage({
   const canal = typeof params.canal === "string" ? params.canal : "";
   const prioridade = typeof params.prioridade === "string" ? params.prioridade : "";
   const allDrafts = listTicketDrafts(user.id);
-  const deletedCount = countDeletedTickets(user);
   const channelNames = new Map(listChannels().map((channel) => [channel.slug, channel.name]));
   const priorities = listPriorities();
   const drafts = allDrafts.filter(
@@ -51,11 +49,18 @@ export default async function TicketDraftsPage({
   return (
     <div className="list-shell flex min-h-0 flex-col">
       <PageHeader
-        title="Lixeira"
+        title="Rascunhos"
         subtitle={`${allDrafts.length} ${
           allDrafts.length === 1 ? "rascunho salvo" : "rascunhos salvos"
         } · nada é enviado à equipe até você confirmar.`}
       />
+
+      {pick("ok") === "movido" ? (
+        <div className="alert-inline alert-inline-success">
+          Rascunho movido para a lixeira. Ele fica em Chamados → Lixeira, na aba Rascunhos
+          Excluídos.
+        </div>
+      ) : null}
 
       <TicketDraftModals
         user={user}
@@ -109,19 +114,6 @@ export default async function TicketDraftsPage({
           </select>
         </FilterField>
       </ListToolbar>
-
-      <LixeiraTabs
-        tabs={[
-          {
-            href: "/chamados/excluidos",
-            label: "Chamados excluídos",
-            count: deletedCount,
-            active: false,
-          },
-          { href: "/chamados/rascunhos", label: "Rascunhos", count: allDrafts.length, active: true },
-        ]}
-      />
-
 
       {drafts.length ? (
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -207,8 +199,8 @@ export default async function TicketDraftsPage({
                             fields={{ draft_id: draft.id }}
                             label="Excluir"
                             title="Excluir rascunho"
-                            description="O rascunho e os anexos enviados serão apagados."
-                            warning="Esta ação não pode ser desfeita. O chamado não chegou a ser aberto."
+                            description="O rascunho sai desta lista e vai para a lixeira."
+                            warning="Ele fica na aba Rascunhos Excluídos, de onde pode ser restaurado ou apagado de vez."
                             iconOnly
                             triggerClassName="grid h-8 w-8 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 shadow-sm transition hover:border-rose-300 hover:bg-rose-100"
                           />

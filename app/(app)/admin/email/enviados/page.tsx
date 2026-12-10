@@ -14,6 +14,8 @@ const OK_MESSAGES: Record<string, string> = {
 };
 
 const ERROR_MESSAGES: Record<string, string> = {
+  "sem-remetente":
+    "Esta conta não tem e-mail no cadastro, então não pode enviar e-mail. Peça ao administrador para preencher o e-mail do seu cadastro; o e-mail remetente configurado não é usado como reserva.",
   "ja-enviado": "Este e-mail já foi enviado. Consulte o registro nesta caixa.",
   "nao-encontrado": "Este e-mail não está mais disponível. Atualize a página e tente novamente.",
 };

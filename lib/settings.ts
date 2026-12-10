@@ -412,6 +412,38 @@ export function isAiTriageEnabled(): boolean {
   return getSetting(AI_TRIAGE_SETTING) !== "0";
 }
 
+/** Provedores desativados pelo administrador no quadro de status dos serviços de I.A. */
+export const AI_DISABLED_PROVIDERS_SETTING = "ai_disabled_providers";
+
+/** Provedores desativados, na ordem da tela. */
+export function aiDisabledProviders(): AiProviderChoice[] {
+  const raw = (getSetting(AI_DISABLED_PROVIDERS_SETTING) ?? "").trim();
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return AI_PROVIDERS.map((provider) => provider.value).filter((value) =>
+      parsed.includes(value),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** Uma I.A. desativada não analisa nada até ser ativada de novo. */
+export function isAiProviderEnabled(provider: AiProviderChoice): boolean {
+  return !aiDisabledProviders().includes(provider);
+}
+
+/** Liga ou desliga uma I.A. sem apagar a chave nem a prioridade salva. */
+export function setAiProviderEnabled(provider: AiProviderChoice, enabled: boolean): void {
+  const others = aiDisabledProviders().filter((value) => value !== provider);
+  setSetting(
+    AI_DISABLED_PROVIDERS_SETTING,
+    JSON.stringify(enabled ? others : [...others, provider]),
+  );
+}
+
 /** Chave salva pela tela de Configurações; `null` quando não há nenhuma. */
 export function getAiApiKey(): string | null {
   const value = getSetting(AI_API_KEY_SETTING)?.trim();

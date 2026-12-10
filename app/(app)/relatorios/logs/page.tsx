@@ -70,10 +70,6 @@ export default async function ActivityLogReportPage({
               <Icon name="relatorio" className="h-4 w-4" />
               Exportar CSV
             </a>
-            <Link href="/relatorios" className={buttonSecondary}>
-              <Icon name="voltar" className="h-4 w-4" />
-              Relatórios
-            </Link>
           </div>
         }
       />
