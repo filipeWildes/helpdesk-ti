@@ -9,7 +9,7 @@ import {
   type ActivityKind,
 } from "@/lib/activity";
 import { listEquipment, listPriorities, listTeams, listUsers } from "@/lib/queries";
-import { Card, ListHeader, PageHeader, inputClass, labelClass } from "@/components/ui";
+import { Card, ListHeader, PageHeader, cellTag, inputClass, labelClass } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { ColumnPicker, ListToolbar } from "@/components/list-toolbar";
 import { formatDateTime, ticketCode } from "@/lib/types";
@@ -317,7 +317,7 @@ export default async function ActivityLogPage({
                     </td>
                     <td data-column="tipo" className="px-3 py-3">
                       <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
+                        className={`${cellTag} ${
                           kindStyles[log.kind] ?? kindStyles.sistema
                         }`}
                       >

@@ -15,6 +15,7 @@ import {
   ListHeader,
   PageHeader,
   buttonPrimary,
+  cellTag,
   inputClass,
   labelClass,
 } from "@/components/ui";
@@ -528,7 +529,7 @@ export default async function UsersPage({
                       <div className="flex flex-row flex-wrap items-center gap-1.5">
                         <RoleTag role={user.role} />
                         {user.is_primary === 1 ? (
-                          <span className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-amber-50 px-3 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
+                          <span className={`${cellTag} bg-amber-50 text-amber-700 ring-amber-200`}>
                             Primário
                           </span>
                         ) : null}

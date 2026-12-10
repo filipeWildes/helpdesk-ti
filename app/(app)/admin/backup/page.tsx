@@ -247,7 +247,7 @@ export default async function BackupPage({
               </p>
             </div>
             <span
-              className={`inline-flex h-7 shrink-0 items-center rounded-lg px-2 text-xs font-semibold ring-1 ring-inset ${
+              className={`inline-flex h-7 min-w-24 shrink-0 items-center justify-center rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
                 tursoConfigured
                   ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                   : "bg-slate-100 text-slate-500 ring-slate-200"
@@ -348,7 +348,7 @@ export default async function BackupPage({
               </p>
             </div>
             <span
-              className={`inline-flex h-7 shrink-0 items-center rounded-lg px-2 text-xs font-semibold ring-1 ring-inset ${
+              className={`inline-flex h-7 min-w-24 shrink-0 items-center justify-center rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
                 blobConfigured
                   ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                   : "bg-slate-100 text-slate-500 ring-slate-200"
@@ -375,7 +375,7 @@ export default async function BackupPage({
               <dt className="text-slate-600">Token de gravação (envio de arquivos)</dt>
               <dd className="shrink-0">
                 <span
-                  className={`inline-flex h-6 items-center rounded-md px-2 text-[11px] font-semibold ring-1 ring-inset ${
+                  className={`inline-flex h-7 min-w-24 items-center justify-center rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
                     blob
                       ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                       : "bg-amber-50 text-amber-700 ring-amber-200"
@@ -457,7 +457,7 @@ export default async function BackupPage({
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-sm font-semibold text-slate-800">Turso</dt>
                 <dd
-                  className={`inline-flex h-6 items-center rounded-md px-2 text-[11px] font-semibold ring-1 ring-inset ${
+                  className={`inline-flex h-7 min-w-24 items-center justify-center rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
                     tursoConfigured
                       ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                       : "bg-amber-50 text-amber-700 ring-amber-200"
@@ -476,7 +476,7 @@ export default async function BackupPage({
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-sm font-semibold text-slate-800">Vercel Blob</dt>
                 <dd
-                  className={`inline-flex h-6 items-center rounded-md px-2 text-[11px] font-semibold ring-1 ring-inset ${
+                  className={`inline-flex h-7 min-w-24 items-center justify-center rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
                     blob
                       ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                       : "bg-amber-50 text-amber-700 ring-amber-200"

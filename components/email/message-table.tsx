@@ -103,7 +103,7 @@ export function EmailMessageTable({
               <td data-column="itens" className="px-3 py-2 text-center">
                 <span
                   title={`${message.items_quantity} unidade(s)`}
-                  className="inline-flex h-7 min-w-14 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 px-2 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200"
+                  className="inline-flex h-7 min-w-20 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 px-2 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200"
                 >
                   {message.items_count}
                 </span>

@@ -1168,6 +1168,13 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 159 — Retângulos iguais em todo o site
+
+- **Log geral do sistema**: a coluna **Tipo** deixou de ser um selo oval e passou a usar o retângulo padrão `cellTag`, com largura mínima comum, altura de 28 px, recuo nas laterais e texto centralizado.
+- **Selos de chamados**: `StatusBadge`, `SlaBadge`, `RoleBadge` e `PriorityBadge` usam o mesmo retângulo de `cellTag`; o formato oval (`rounded-full`) saiu desses selos. A lista de chamados, a lixeira, os rascunhos e as telas de detalhe ficam com o mesmo desenho.
+- **Outras colunas**: **Tipo** das movimentações de insumos, **Alteração** das movimentações de equipamentos, **Papel** dos usuários (selo Primário), **Itens** e **Para/Cc** dos e-mails e os selos de situação de Turso e Vercel Blob em **Backup** seguem a mesma regra. As larguras `min-w-14` e `min-w-16` subiram para `min-w-20` para as colunas vizinhas ficarem iguais.
+- Validação: `npx tsc --noEmit` e `npx next build` passaram; `/admin/logs`, `/relatorios/insumos`, `/admin/equipamentos/movimentacoes`, `/usuarios`, `/admin/backup` e `/chamados` responderam 200 na instância 3001 com as classes novas no HTML.
+
 ### Rodada 158 — Retângulos das colunas com largura automática
 
 - **Regra única**: toda coluna de lista que mostra um valor dentro de um retângulo (situação, saldo, tipo, contagem e papel) usa largura mínima comum e recuo nas laterais, como no papel em `components/ui.tsx`. O retângulo cresce conforme o texto e não corta valores longos; as linhas continuam alinhadas pela largura mínima.

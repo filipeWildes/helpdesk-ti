@@ -5,8 +5,10 @@ import type { Role, TicketStatus } from "@/lib/types";
 import { ROLE_LABELS, STATUS_LABELS } from "@/lib/types";
 import type { SlaState } from "@/lib/sla";
 
+// Mesmo retângulo de `cellTag`: largura mínima comum e ajuste automático ao texto,
+// para os selos ficarem alinhados nas colunas e nas listas do sistema.
 const badgeBase =
-  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap";
+  "inline-flex h-7 min-w-24 items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset whitespace-nowrap";
 
 /**
  * Retângulo de valor nas colunas das listas: largura mínima comum entre as linhas e
@@ -79,9 +81,7 @@ export function RoleBadge({ role }: { role: Role }) {
 /** Papel em etiqueta retangular, no mesmo formato da coluna Status das listas. */
 export function RoleTag({ role, className = "" }: { role: Role; className?: string }) {
   return (
-    <span
-      className={`${cellTag} ${roleStyles[role]} ${className}`.trim()}
-    >
+    <span className={`${cellTag} ${roleStyles[role]} ${className}`.trim()}>
       {ROLE_LABELS[role]}
     </span>
   );

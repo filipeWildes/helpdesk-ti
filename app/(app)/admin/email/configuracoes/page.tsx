@@ -377,7 +377,7 @@ export default async function EmailSettingsPage({
                             </span>
                           </td>
                           <td className="px-3 py-2 text-center text-xs text-slate-600">
-                            <span className="inline-flex h-7 min-w-16 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-slate-50 px-2 font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+                            <span className="inline-flex h-7 min-w-20 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-slate-50 px-2 font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
                               {to.length}
                               {cc.length ? (
                                 <span className="font-normal text-slate-500">/ {cc.length}</span>
@@ -474,7 +474,7 @@ export default async function EmailSettingsPage({
                                             </span>
                                           </span>
                                           <span
-                                            className={`inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                                            className={`inline-flex min-w-16 shrink-0 items-center justify-center rounded-md px-2 py-0.5 text-[11px] font-semibold ${
                                               recipient.kind === "cc"
                                                 ? "bg-slate-100 text-slate-600"
                                                 : "bg-indigo-50 text-indigo-700"

@@ -1,7 +1,8 @@
 import { findFormOption } from "@/lib/queries";
 
+// Mesmo retângulo de `cellTag`: largura mínima comum e ajuste automático ao texto.
 const badgeBase =
-  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap";
+  "inline-flex h-7 min-w-24 items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset whitespace-nowrap";
 
 /**
  * Prioridade é um item configurável do formulário: o rótulo vem do banco e a cor

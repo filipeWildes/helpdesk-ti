@@ -1,7 +1,7 @@
 import { requireStaff } from "@/lib/auth";
 import { listActivityActions, listActivityLogs } from "@/lib/activity";
 import { EQUIPMENT_MOVEMENTS_PATH } from "@/lib/routes";
-import { Card, EmptyState, ListHeader, PageHeader, inputClass } from "@/components/ui";
+import { Card, EmptyState, ListHeader, PageHeader, cellTag, inputClass } from "@/components/ui";
 import { SectionPanel, equipmentSectionItems } from "@/components/section-panel";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
 import { formatDateTime } from "@/lib/types";
@@ -112,7 +112,7 @@ export default async function EquipmentMovementsPage({
                       {log.equipment_name || "—"}
                     </td>
                     <td data-column="alteracao" className="whitespace-nowrap px-3 py-3">
-                      <span className="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-700 ring-1 ring-inset ring-violet-200">
+                      <span className={`${cellTag} bg-violet-50 text-violet-700 ring-violet-200`}>
                         {log.action}
                       </span>
                     </td>

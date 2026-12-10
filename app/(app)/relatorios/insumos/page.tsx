@@ -8,6 +8,7 @@ import {
   buttonPrimary,
   buttonSecondary,
   buttonSuccess,
+  cellTag,
   inputClass,
   labelClass,
 } from "@/components/ui";
@@ -340,7 +341,7 @@ export default async function PrintingReportsPage({
                     </td>
                     <td className="px-3 py-3">
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                        className={`${cellTag} ${
                           movement.kind === "entrada"
                             ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                             : "bg-indigo-50 text-indigo-700 ring-indigo-200"
