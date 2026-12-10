@@ -205,9 +205,8 @@ export default async function AiSettingsPage({
             <div>
               <h2 className="font-semibold text-slate-900">Status dos serviços de I.A.</h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Cada I.A. cadastrada em Configurações de API pode ser testada sozinha e
-                desativada sem apagar a chave. Sem nenhuma disponível, o sistema usa as regras
-                locais.
+                Teste cada I.A. sozinha e desative sem apagar a chave. Sem nenhuma disponível, o
+                sistema usa as regras locais.
               </p>
             </div>
             <span

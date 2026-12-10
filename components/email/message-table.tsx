@@ -103,13 +103,13 @@ export function EmailMessageTable({
               <td data-column="itens" className="px-3 py-2 text-center">
                 <span
                   title={`${message.items_quantity} unidade(s)`}
-                  className="inline-flex h-7 w-14 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200"
+                  className="inline-flex h-7 min-w-14 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 px-2 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200"
                 >
                   {message.items_count}
                 </span>
               </td>
               <td data-column="destinatarios" className="px-3 py-2 text-center">
-                <span className="inline-flex h-7 w-20 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-slate-50 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+                <span className="inline-flex h-7 min-w-20 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-slate-50 px-2 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
                   {message.recipients_count}
                   {message.cc_count ? (
                     <span className="font-normal text-slate-500">/ {message.cc_count}</span>

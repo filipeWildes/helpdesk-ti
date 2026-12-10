@@ -8,6 +8,18 @@ import type { SlaState } from "@/lib/sla";
 const badgeBase =
   "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap";
 
+/**
+ * Retângulo de valor nas colunas das listas: largura mínima comum entre as linhas e
+ * ajuste automático ao conteúdo, com recuo nas laterais para o texto não encostar na
+ * borda. Mantém a simetria sem cortar valores longos.
+ */
+export const cellTag =
+  "inline-flex h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset";
+
+/** Mesma regra, para as colunas de contagem com o retângulo mais alto. */
+export const cellTagLarge =
+  "inline-flex h-8 min-w-20 items-center justify-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold ring-1 ring-inset";
+
 const statusStyles: Record<TicketStatus, string> = {
   aberto: "bg-sky-50 text-sky-700 ring-sky-200",
   em_andamento: "bg-indigo-50 text-indigo-700 ring-indigo-200",
@@ -68,7 +80,7 @@ export function RoleBadge({ role }: { role: Role }) {
 export function RoleTag({ role, className = "" }: { role: Role; className?: string }) {
   return (
     <span
-      className={`inline-flex h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${roleStyles[role]} ${className}`.trim()}
+      className={`${cellTag} ${roleStyles[role]} ${className}`.trim()}
     >
       {ROLE_LABELS[role]}
     </span>

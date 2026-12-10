@@ -135,7 +135,7 @@ export function TicketTable({
                   <td data-column="status" className="px-3 py-3 text-center">
                     <StatusBadge
                       status={ticket.status}
-                      className="h-7 w-24 justify-center rounded-lg px-0 text-xs font-semibold"
+                      className="h-7 min-w-24 justify-center rounded-lg px-2.5 text-xs font-semibold"
                       labelClassName={
                         ticket.status === "aguardando"
                           ? "text-[9px] tracking-tight leading-none"
@@ -148,7 +148,7 @@ export function TicketTable({
                   <td data-column="priority" className="px-3 py-3 text-center">
                     <PriorityBadge
                       priority={ticket.priority}
-                      className="h-7 w-24 justify-center rounded-lg px-0 text-xs font-semibold"
+                      className="h-7 min-w-24 justify-center rounded-lg px-2.5 text-xs font-semibold"
                     />
                   </td>
                 ) : null}
@@ -157,7 +157,7 @@ export function TicketTable({
                     <SlaBadge
                       state={sla.state}
                       label={sla.label}
-                      className="h-7 w-24 justify-center rounded-lg px-0 text-xs font-semibold"
+                      className="h-7 min-w-24 justify-center rounded-lg px-2.5 text-xs font-semibold"
                     />
                   </td>
                 ) : null}

@@ -335,7 +335,7 @@ export function PrintersPanel({
                       )}
                     </td>
                     <td data-column="consumos" className="px-3 py-3 text-center">
-                      <span className="inline-flex h-8 w-20 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+                      <span className="inline-flex h-8 min-w-20 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 px-3 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
                         {printer.movements_count}
                       </span>
                     </td>
@@ -348,7 +348,7 @@ export function PrintersPanel({
                     </td>
                     <td data-column="situacao" className="px-3 py-3 text-center">
                       <span
-                        className={`inline-flex h-7 w-24 items-center justify-center whitespace-nowrap rounded-lg text-xs font-semibold ring-1 ring-inset ${
+                        className={`inline-flex h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
                           STATUS_STYLES[printer.status] ?? STATUS_STYLES.descartado
                         }`}
                       >

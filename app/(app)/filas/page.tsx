@@ -198,12 +198,12 @@ export default async function TeamsPage({
                       {team.description || "Sem descrição"}
                     </td>
                     <td data-column="resposta" className="px-3 py-2 text-center">
-                      <span className="inline-flex h-7 w-24 items-center justify-center whitespace-nowrap rounded-lg bg-sky-50 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">
+                      <span className="inline-flex h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-lg bg-sky-50 px-2.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">
                         {formatMinutes(team.response_minutes)}
                       </span>
                     </td>
                     <td data-column="solucao" className="px-3 py-2 text-center">
-                      <span className="inline-flex h-7 w-24 items-center justify-center whitespace-nowrap rounded-lg bg-indigo-50 text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200">
+                      <span className="inline-flex h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-lg bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200">
                         {formatMinutes(team.resolution_minutes)}
                       </span>
                     </td>

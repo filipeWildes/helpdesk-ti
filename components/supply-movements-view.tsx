@@ -438,7 +438,7 @@ export async function SupplyMovementsView({
                     ) : null}
                     <td data-column="tipo" className="px-3 py-3 text-center">
                       <span
-                        className={`inline-flex h-7 w-24 items-center justify-center whitespace-nowrap rounded-lg text-xs font-semibold ring-1 ring-inset ${
+                        className={`inline-flex h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
                           movement.kind === "entrada"
                             ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                             : "bg-indigo-50 text-indigo-700 ring-indigo-200"
@@ -458,7 +458,7 @@ export async function SupplyMovementsView({
                       )}
                     </td>
                     <td data-column="qtd" className="px-3 py-3 text-center">
-                      <span className="inline-flex h-7 w-24 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+                      <span className="inline-flex h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
                         {movement.quantity} {supplyUnitLabel(movement.unit).toLowerCase()}
                       </span>
                     </td>

@@ -284,7 +284,7 @@ export default async function CitiesPage({
                       {city.state || "—"}
                     </td>
                     <td data-column="filiais" className="px-3 py-3 text-center">
-                      <span className="inline-flex h-8 w-20 items-center justify-center rounded-lg bg-slate-50 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+                      <span className="inline-flex h-8 min-w-20 items-center justify-center rounded-lg bg-slate-50 px-3 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
                         {city.branches_count}
                       </span>
                     </td>

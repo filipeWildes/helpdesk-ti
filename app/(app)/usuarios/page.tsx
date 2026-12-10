@@ -539,7 +539,7 @@ export default async function UsersPage({
                     </td>
                     <td data-column="status" className="px-3 py-3 text-center">
                       <span
-                        className={`inline-flex h-7 w-24 items-center justify-center whitespace-nowrap rounded-lg text-xs font-semibold ring-1 ring-inset ${
+                        className={`inline-flex h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
                           user.active
                             ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                             : "bg-slate-100 text-slate-500 ring-slate-200"

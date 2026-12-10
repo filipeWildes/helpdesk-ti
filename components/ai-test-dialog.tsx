@@ -4,14 +4,33 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { buttonPrimary, buttonSecondary, inputClass, labelClass } from "./ui";
 import { useBodyScrollLock } from "./use-body-scroll-lock";
-import type { AiTask } from "@/lib/settings";
 
-type TestTask = AiTask;
+type TestService = "leitura" | "elaboracao" | "autopreenchimento";
+type TestChannel = "email" | "teams" | "whatsapp" | "site";
 
-const TEST_TASKS: Array<{ value: TestTask; label: string }> = [
-  { value: "chamados", label: "Chamados" },
-  { value: "email", label: "E-mails" },
-  { value: "teams", label: "Chats do Teams" },
+const SERVICES: Array<{ value: TestService; label: string; note: string }> = [
+  {
+    value: "leitura",
+    label: "Leitura da entrada",
+    note: "Lê a mensagem e decide se ela é um pedido de suporte.",
+  },
+  {
+    value: "elaboracao",
+    label: "Elaboração do relato",
+    note: "Reescreve o relato do solicitante com clareza.",
+  },
+  {
+    value: "autopreenchimento",
+    label: "Autopreenchimento do chamado",
+    note: "Preenche categoria, prioridade, fila e equipamento.",
+  },
+];
+
+const CHANNELS: Array<{ value: TestChannel; label: string }> = [
+  { value: "email", label: "E-mail" },
+  { value: "teams", label: "Teams" },
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "site", label: "Site" },
 ];
 
 type StepStatus = "ok" | "warn" | "error" | "running";
@@ -27,6 +46,10 @@ interface AnalysisData {
   equipment: string;
   confidence: number | null;
   reasons: string[];
+  /** Decisão de abertura, no serviço de leitura. */
+  create?: boolean | null;
+  /** Texto elaborado, no serviço de elaboração. */
+  text?: string;
 }
 
 interface StepEvent {
@@ -34,7 +57,7 @@ interface StepEvent {
   status?: StepStatus;
   detail?: string;
   latencyMs?: number;
-  /** Provedor e modelo que atenderam a chamada, enviados no passo 1. */
+  /** Provedor e modelo que atenderam a chamada, enviados no passo 2. */
   ai?: { provider: string; model: string };
   data?: AnalysisData;
   done?: boolean;
@@ -42,12 +65,11 @@ interface StepEvent {
 }
 
 const STEPS = [
+  "Serviço e canal",
   "Chave e configuração",
-  "Preferência do administrador",
-  "Conexão com o provedor",
-  "Resposta em JSON estruturado",
-  "Campos coerentes com o cadastro",
-  "Análise de exemplo concluída",
+  "Chamada ao provedor",
+  "Resposta recebida",
+  "Resultado do teste",
 ];
 
 const CRITICALITY_LABELS: Record<string, string> = {
@@ -87,12 +109,15 @@ function StepMark({ index, status }: { index: number; status: StepStatus | "pend
 }
 
 /**
- * Teste da análise por IA: executa a mesma chamada da abertura de chamado e
- * mostra, passo a passo, onde o fluxo passou ou parou. Só o administrador vê.
+ * Teste de uma I.A. do quadro de status: escolhe o serviço (leitura, elaboração ou
+ * autopreenchimento) e o canal (e-mail, Teams, WhatsApp ou site), executa a mesma
+ * chamada do sistema com um exemplo e mostra, passo a passo, onde o fluxo passou
+ * ou parou. Só o administrador vê.
  */
-export function AiTestDialog() {
+export function AiTestDialog({ provider, label }: { provider: string; label: string }) {
   const [open, setOpen] = useState(false);
-  const [task, setTask] = useState<TestTask>("chamados");
+  const [service, setService] = useState<TestService>("leitura");
+  const [channel, setChannel] = useState<TestChannel>("email");
   const [attempt, setAttempt] = useState(0);
   const [events, setEvents] = useState<Record<number, StepEvent>>({});
   const [analysis, setAnalysis] = useState<AnalysisData | null>(null);
@@ -116,7 +141,7 @@ export function AiTestDialog() {
       const response = await fetch("/api/ai-test", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ task }),
+        body: JSON.stringify({ provider, service, channel }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
@@ -164,7 +189,7 @@ export function AiTestDialog() {
     } finally {
       if (!controller.signal.aborted) setRunning(false);
     }
-  }, [task]);
+  }, [provider, service, channel]);
 
   useEffect(() => {
     if (!open) return;
@@ -193,13 +218,15 @@ export function AiTestDialog() {
 
   const reached = Object.keys(events).length;
   const failedStep = Object.entries(events).find(([, event]) => event.status === "error")?.[0];
-  const ai = events[1]?.ai ?? null;
+  const ai = events[2]?.ai ?? null;
+  const serviceLabel = SERVICES.find((option) => option.value === service)?.label ?? "";
+  const channelLabel = CHANNELS.find((option) => option.value === channel)?.label ?? "";
 
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={buttonSecondary}>
         <Icon name="olho" className="h-4 w-4" />
-        Testar análise por IA
+        Testar
       </button>
 
       {open ? (
@@ -210,15 +237,15 @@ export function AiTestDialog() {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Testar análise por IA"
+            aria-label={`Testar ${label}`}
             className="modal-panel my-auto flex max-h-[calc(100dvh-4rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
           >
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900">Testar análise por IA</h2>
+                <h2 className="text-lg font-semibold text-slate-900">Testar {label}</h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  Executa a mesma chamada da abertura de chamado, com um relato de exemplo, e valida
-                  a resposta contra o cadastro.
+                  Executa a mesma chamada do sistema, com um exemplo de cada canal, e mostra onde o
+                  fluxo passou ou parou.
                 </p>
               </div>
               <button
@@ -233,30 +260,55 @@ export function AiTestDialog() {
             </div>
 
             <div className="modal-scroll min-h-0 flex-1 px-6 py-5">
-              <div className="mb-4">
-                <label className={labelClass} htmlFor="ai-test-task">
-                  Serviço analisado
-                </label>
-                <select
-                  id="ai-test-task"
-                  value={task}
-                  onChange={(event) => setTask(event.target.value as TestTask)}
-                  className={inputClass}
-                >
-                  {TEST_TASKS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1 text-xs text-slate-500">
-                  O teste usa a prioridade e o tempo de espera configurados para o serviço escolhido
-                  em “Análise por I.A.”.
-                </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className={labelClass} htmlFor="ai-test-service">
+                    Serviço
+                  </label>
+                  <select
+                    id="ai-test-service"
+                    value={service}
+                    onChange={(event) => setService(event.target.value as TestService)}
+                    className={inputClass}
+                  >
+                    {SERVICES.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {SERVICES.find((option) => option.value === service)?.note}
+                  </p>
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="ai-test-channel">
+                    Canal
+                  </label>
+                  <select
+                    id="ai-test-channel"
+                    value={channel}
+                    onChange={(event) => setChannel(event.target.value as TestChannel)}
+                    className={inputClass}
+                  >
+                    {CHANNELS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-slate-500">
+                    A mensagem de exemplo imita uma entrada desse canal.
+                  </p>
+                </div>
               </div>
+              <p className="mt-2 text-xs text-slate-500">
+                O teste usa esta I.A. mesmo quando ela está desativada e não segue a ordem de
+                prioridade de “Análise por I.A.”.
+              </p>
 
               {ai ? (
-                <div className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5">
+                <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700">
                     I.A. utilizada no teste
                   </p>
@@ -269,7 +321,7 @@ export function AiTestDialog() {
                 </div>
               ) : null}
 
-              <ol className="space-y-3">
+              <ol className="mt-4 space-y-3">
                 {STEPS.map((title, index) => {
                   const step = index + 1;
                   const event = events[step];
@@ -301,71 +353,84 @@ export function AiTestDialog() {
 
               {summary === "ok" ? (
                 <div className="alert-inline alert-inline-success mt-4">
-                  Teste concluído: a análise por IA está funcionando para{" "}
-                  {TEST_TASKS.find((option) => option.value === task)?.label.toLowerCase()}.
+                  Teste concluído: {label} atende {serviceLabel.toLowerCase()} de{" "}
+                  {channelLabel.toLowerCase()} com este exemplo.
                 </div>
               ) : null}
 
               {summary === "error" && !fatal ? (
                 <div className="alert-inline alert-inline-error mt-4">
                   O teste parou{failedStep ? ` no passo ${failedStep}` : ""}. Corrija o ponto acima e
-                  teste novamente; até lá, a abertura de chamado segue pelas regras locais.
+                  teste novamente.
                 </div>
               ) : null}
 
               {analysis ? (
                 <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    Resultado do relato de teste
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-slate-900">
-                    {analysis.subject || "Sem título sugerido"}
-                  </p>
-                  <dl className="mt-3 grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
-                    {[
-                      [
-                        "I.A. utilizada",
-                        ai ? `${ai.provider}${ai.model ? ` · ${ai.model}` : ""}` : "—",
-                      ],
-                      ["Categoria", analysis.category],
-                      ["Prioridade", analysis.priority],
-                      ["Criticidade", CRITICALITY_LABELS[analysis.criticality] ?? analysis.criticality],
-                      ["Fila", analysis.team],
-                      ["Filial", analysis.branch],
-                      ["Equipamento", analysis.equipment],
-                      [
-                        "Confiança",
-                        analysis.confidence != null
-                          ? `${Math.round(analysis.confidence * 100)}%`
-                          : "não informada",
-                      ],
-                    ].map(([label, value]) => (
-                      <div key={label} className="flex justify-between gap-2 border-t border-slate-200 pt-1.5">
-                        <dt className="text-slate-500">{label}</dt>
-                        <dd className="truncate text-right font-medium text-slate-800">
-                          {value || "—"}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {analysis.reasons.length ? (
-                    <ul className="mt-3 list-disc space-y-0.5 pl-4 text-xs text-slate-600">
-                      {analysis.reasons.map((reason) => (
-                        <li key={reason}>{reason}</li>
-                      ))}
-                    </ul>
-                  ) : null}
+                  {analysis.text ? (
+                    <>
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        Relato elaborado
+                      </p>
+                      <p className="mt-1 whitespace-pre-line text-sm text-slate-800">
+                        {analysis.text}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        Resultado do exemplo
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-slate-900">
+                        {analysis.subject || "Sem título sugerido"}
+                      </p>
+                      <dl className="mt-3 grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
+                        {[
+                          ["Categoria", analysis.category],
+                          ["Prioridade", analysis.priority],
+                          [
+                            "Criticidade",
+                            CRITICALITY_LABELS[analysis.criticality] ?? analysis.criticality,
+                          ],
+                          ["Fila", analysis.team],
+                          ["Filial", analysis.branch],
+                          ["Equipamento", analysis.equipment],
+                          [
+                            "Confiança",
+                            analysis.confidence != null
+                              ? `${Math.round(analysis.confidence * 100)}%`
+                              : "não informada",
+                          ],
+                        ].map(([field, value]) => (
+                          <div
+                            key={field}
+                            className="flex justify-between gap-2 border-t border-slate-200 pt-1.5"
+                          >
+                            <dt className="text-slate-500">{field}</dt>
+                            <dd className="truncate text-right font-medium text-slate-800">
+                              {value || "—"}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      {analysis.reasons.length ? (
+                        <ul className="mt-3 list-disc space-y-0.5 pl-4 text-xs text-slate-600">
+                          {analysis.reasons.map((reason) => (
+                            <li key={reason}>{reason}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </>
+                  )}
                   <p className="mt-3 border-t border-slate-200 pt-2 text-[11px] italic text-slate-500">
-                    Relato enviado: “{analysis.sample}”
+                    Mensagem enviada: “{analysis.sample}”
                   </p>
                 </div>
               ) : null}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-6 py-4">
-              <p className="text-xs text-slate-500">
-                Cada teste consome uma chamada real ao provedor.
-              </p>
+              <p className="text-xs text-slate-500">Cada teste consome uma chamada real ao provedor.</p>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={close} className={buttonSecondary}>
                   Fechar

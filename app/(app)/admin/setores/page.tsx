@@ -223,7 +223,7 @@ export default async function SectorsPage({
                       {sector.branch_names ?? "—"}
                     </td>
                     <td data-column="usuarios" className="px-3 py-3 text-center">
-                      <span className="inline-flex h-8 w-20 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+                      <span className="inline-flex h-8 min-w-20 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 px-3 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
                         {sector.users_count}
                       </span>
                     </td>

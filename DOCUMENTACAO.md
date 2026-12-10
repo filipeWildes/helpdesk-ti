@@ -1168,6 +1168,20 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 158 — Retângulos das colunas com largura automática
+
+- **Regra única**: toda coluna de lista que mostra um valor dentro de um retângulo (situação, saldo, tipo, contagem e papel) usa largura mínima comum e recuo nas laterais, como no papel em `components/ui.tsx`. O retângulo cresce conforme o texto e não corta valores longos; as linhas continuam alinhadas pela largura mínima.
+- **Chips padronizados**: `cellTag` (retângulo de 28 px, fonte pequena) e `cellTagLarge` (retângulo de 32 px, fonte média) ficaram em `components/ui.tsx`. As larguras fixas `w-24`, `w-20`, `w-16` e `w-14` viraram `min-w-24`, `min-w-20`, `min-w-16` e `min-w-14` com `px-2`, `px-2.5` ou `px-3`.
+- **Onde mudou**: coluna Saldo, Mínimo, Tipo e Qtd. dos insumos e das movimentações; contagem de anexos dos rascunhos; consumos e situação das impressoras; situação dos equipamentos; itens e destinatários dos e-mails; colunas de resposta e solução das filas; usuários dos setores, filiais das cidades e contagem de anexos; situação dos usuários e papel (Ativo/Inativo, Administrador e afins); status, prioridade e SLA dos chamados, inclusive o rótulo “Aguardando”, que usa fonte menor para caber.
+
+### Rodada 157 — Teste de I.A. por serviço e canal
+
+- **Quadro Status dos serviços de I.A. mais compacto**: cada provedor ocupa uma linha, com o nome, o selo (Disponível, Indisponível ou Desativada), o motivo curto e os botões **Testar** e **Desativar/Ativar**. A nota longa do provedor e a contagem de chaves saíram da linha.
+- **Teste no modal**: o botão **Testar** abre o antigo modal de teste, agora por provedor. Ele tem dois campos: **Serviço** (leitura da entrada, elaboração do relato e autopreenchimento do chamado) e **Canal** (e-mail, Teams, WhatsApp e site). O teste usa a chave daquela I.A., mesmo que ela esteja desativada, e não segue a ordem de prioridade de “Análise por I.A.”.
+- **Etapas**: o modal mostra serviço e canal, chave e configuração, chamada ao provedor com a latência, resposta recebida e resultado. Leitura mostra se a mensagem foi reconhecida como pedido de suporte; elaboração mostra o texto reescrito; autopreenchimento mostra categoria, prioridade, criticidade, fila, filial e equipamento, com aviso dos campos fora do cadastro.
+- **Rota `/api/ai-test`**: passou a receber `provider`, `service` e `channel` e a usar `aiProviderTestConfig`, então o teste vale também para uma I.A. desativada. A elaboração usa `probeAiRevision`, novo em `lib/ai-triage.ts`, que devolve o texto, a latência e o erro do provedor.
+- O teste por provedor da rota `/api/ai-test/provider` continua disponível; ele deixa de ser usado pelo botão da tela.
+
 ### Rodada 156 — Dashboard, rascunhos na lixeira, relatórios e telas de configuração
 
 - **Rota `/dashboard`**: o painel de quadros saiu de `/painel-2` e agora abre em `/dashboard`; o item do menu aponta para o endereço novo. O caminho antigo não existe mais.

@@ -180,7 +180,7 @@ export default async function TicketDraftsPage({
                         {formatDateTime(draft.createdAt)}
                       </td>
                       <td data-column="anexos" className="px-3 py-3 text-center">
-                        <span className="inline-flex h-8 w-20 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+                        <span className="inline-flex h-8 min-w-20 items-center justify-center whitespace-nowrap rounded-lg bg-slate-50 px-3 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
                           {draft.attachments.length}
                         </span>
                       </td>

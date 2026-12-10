@@ -45,8 +45,8 @@ const QUANTITY_INPUT =
   "w-16 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-50 disabled:text-slate-400";
 
 /** Larguras fixas das colunas de estoque: o cabeçalho e as linhas usam as mesmas. */
-const STOCK_COLUMN = "w-24 shrink-0";
-const MIN_COLUMN = "w-20 shrink-0";
+const STOCK_COLUMN = "min-w-24 shrink-0";
+const MIN_COLUMN = "min-w-20 shrink-0";
 
 /** Colunas Saldo e Mínimo, cada uma no próprio lugar da lista. */
 function StockCells({ supply }: { supply: RequestSupplyView }) {

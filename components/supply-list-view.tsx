@@ -96,7 +96,7 @@ function SupplyMovementHistory({
           {movements.map((movement) => (
             <li key={movement.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-3 py-2">
               <span
-                className={`inline-flex h-7 w-20 shrink-0 items-center justify-center whitespace-nowrap rounded-lg text-xs font-semibold ring-1 ring-inset ${
+                className={`inline-flex h-7 min-w-20 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
                   movement.kind === "entrada"
                     ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                     : "bg-indigo-50 text-indigo-700 ring-indigo-200"
@@ -558,7 +558,7 @@ export async function SupplyListView({
                     </td>
                     <td data-column="saldo" className="px-3 py-2 text-center">
                       <span
-                        className={`inline-flex h-7 w-24 items-center justify-center whitespace-nowrap rounded-lg text-xs font-semibold ring-1 ring-inset ${stockBadgeClass(
+                        className={`inline-flex h-7 min-w-24 items-center justify-center whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${stockBadgeClass(
                           supply.stock,
                           supply.min_stock,
                         )}`}

@@ -795,6 +795,90 @@ export async function probeAiTriage(
     };
   }
 }
+export interface AiTextProbeResult {
+  ok: boolean;
+  provider: AiProvider;
+  model: string;
+  baseUrl: string;
+  latencyMs: number;
+  httpStatus: number | null;
+  text: string | null;
+  error: string | null;
+}
+
+/**
+ * Executa a mesma chamada da revisão do relato, mas devolvendo os detalhes de cada
+ * etapa (status HTTP, latência e texto). Usado apenas pelo teste de elaboração do
+ * administrador.
+ */
+export async function probeAiRevision(
+  config: AiTriageConfig,
+  text: string,
+): Promise<AiTextProbeResult> {
+  const base = {
+    provider: config.provider,
+    model: config.model,
+    baseUrl: config.baseUrl,
+  };
+  const startedAt = Date.now();
+
+  try {
+    const raw = await invokeProvider(
+      config,
+      text.slice(0, 6000),
+      REVISION_PROMPT,
+      config.timeoutMs,
+    );
+    const latencyMs = Date.now() - startedAt;
+
+    if (typeof raw !== "string" || !raw.trim()) {
+      return {
+        ...base,
+        ok: false,
+        latencyMs,
+        httpStatus: 200,
+        text: null,
+        error: "O provedor respondeu sem texto na mensagem.",
+      };
+    }
+
+    const cleaned = raw
+      .trim()
+      .replace(/^```(?:json|text|markdown)?/i, "")
+      .replace(/```$/, "")
+      .trim();
+    const revised = unwrapRevision(cleaned);
+    if (revised.length < 20) {
+      return {
+        ...base,
+        ok: false,
+        latencyMs,
+        httpStatus: 200,
+        text: null,
+        error: "O texto devolvido é curto demais para ser uma elaboração válida.",
+      };
+    }
+
+    return {
+      ...base,
+      ok: true,
+      latencyMs,
+      httpStatus: 200,
+      text: revised.slice(0, 4000),
+      error: null,
+    };
+  } catch (error) {
+    return {
+      ...base,
+      ok: false,
+      latencyMs: Date.now() - startedAt,
+      httpStatus: error instanceof AiRequestError ? error.status : null,
+      text: null,
+      error: error instanceof Error ? error.message : "erro desconhecido",
+    };
+  }
+}
+
 /**
  * Consulta os provedores na ordem de prioridade: o primeiro que devolver uma
  * classificação válida responde; os seguintes só entram quando ele falha.
