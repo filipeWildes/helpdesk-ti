@@ -1168,6 +1168,10 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 160 — Situação das configurações de API
+
+- **Coluna Situação** do quadro **Configurações de API** (tela de I.A.): os selos **Em uso** e **Configurada/Incompleta** passaram a usar o retângulo padrão `cellTag`, com largura mínima comum, altura de 28 px, texto centralizado e contorno (`ring`). Antes eram caixas sem contorno e com altura variável.
+
 ### Rodada 159 — Retângulos iguais em todo o site
 
 - **Log geral do sistema**: a coluna **Tipo** deixou de ser um selo oval e passou a usar o retângulo padrão `cellTag`, com largura mínima comum, altura de 28 px, recuo nas laterais e texto centralizado.

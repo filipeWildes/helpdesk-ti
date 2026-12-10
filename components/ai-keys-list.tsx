@@ -9,7 +9,7 @@ import {
 import { ConfirmAction } from "./confirm-action";
 import { Icon } from "./icons";
 import { ModalCancel, ModalForm } from "./modal-form";
-import { buttonPrimary, inputClass, labelClass } from "./ui";
+import { buttonPrimary, cellTag, inputClass, labelClass } from "./ui";
 
 export interface AiApiKeyView {
   id: string;
@@ -70,7 +70,7 @@ export function AiKeysList({
                   </td>
                   <td data-column="situacao" className="whitespace-nowrap px-3 py-3">
                     {key.active ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                      <span className={`${cellTag} bg-emerald-50 text-emerald-700 ring-emerald-200`}>
                         Em uso
                       </span>
                     ) : null}
