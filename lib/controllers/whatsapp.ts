@@ -1,7 +1,7 @@
 "use server";
 
 /**
- * Ações das Configurações do WhatsApp (token do webhook).
+ * Ações das Configurações do WhatsApp (token do webhook, credenciais e envio).
  *
  * Camada Controller — ver ARQUITETURA.md.
  */
@@ -11,7 +11,11 @@ import { redirect } from "next/navigation";
 import { logActivity } from "../activity";
 import { requireAdmin } from "../auth";
 import { WHATSAPP_SETTINGS_PATH } from "../routes";
-import { setWhatsappVerifyToken } from "../whatsapp";
+import {
+  saveWhatsappCredentials,
+  sendWhatsappText,
+  setWhatsappVerifyToken,
+} from "../whatsapp";
 
 /** Salva o token que a Meta envia na verificação da URL de retorno de chamada. */
 export async function saveWhatsappVerifyTokenAction(formData: FormData): Promise<void> {
@@ -34,4 +38,73 @@ export async function saveWhatsappVerifyTokenAction(formData: FormData): Promise
 
   revalidatePath(WHATSAPP_SETTINGS_PATH);
   redirect(`${WHATSAPP_SETTINGS_PATH}?ok=token`);
+}
+
+/**
+ * Salva as credenciais do envio: ID do número (Phone Number ID), token de acesso
+ * permanente e, opcional, a chave secreta do app usada na assinatura dos eventos.
+ * Token e segredo vazios mantêm o valor já salvo.
+ */
+export async function saveWhatsappCredentialsAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const phoneNumberId = String(formData.get("phone_number_id") ?? "").replace(/\D+/g, "");
+  const accessToken = String(formData.get("access_token") ?? "").trim();
+  const appSecret = String(formData.get("app_secret") ?? "").trim();
+
+  if (phoneNumberId.length < 5 || phoneNumberId.length > 40) {
+    redirect(`${WHATSAPP_SETTINGS_PATH}?erro=numero_id`);
+  }
+  if (accessToken && accessToken.length < 20) {
+    redirect(`${WHATSAPP_SETTINGS_PATH}?erro=token_acesso`);
+  }
+  if (appSecret && appSecret.length < 16) {
+    redirect(`${WHATSAPP_SETTINGS_PATH}?erro=segredo`);
+  }
+
+  saveWhatsappCredentials({ phoneNumberId, accessToken, appSecret });
+  logActivity({
+    kind: "sistema",
+    action: "Configuração",
+    summary: "Credenciais do WhatsApp atualizadas",
+    detail: `O ID do número${accessToken ? ", o token de acesso" : ""}${
+      appSecret ? " e a chave secreta do app" : ""
+    } do WhatsApp foram salvos por ${admin.name}. Os valores não são registrados no log.`,
+    actorId: admin.id,
+    actorName: admin.name,
+  });
+
+  revalidatePath(WHATSAPP_SETTINGS_PATH);
+  redirect(`${WHATSAPP_SETTINGS_PATH}?ok=credenciais`);
+}
+
+/** Envia uma mensagem de texto pela Cloud API e volta com o resultado na tela. */
+export async function sendWhatsappMessageAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const to = String(formData.get("to") ?? "").trim();
+  const body = String(formData.get("body") ?? "").trim();
+
+  if (!to || !body) {
+    redirect(`${WHATSAPP_SETTINGS_PATH}?erro=dados_envio`);
+  }
+
+  const result = await sendWhatsappText(to, body);
+  if (!result.ok) {
+    redirect(
+      `${WHATSAPP_SETTINGS_PATH}?erro=envio&motivo=${encodeURIComponent(
+        (result.error ?? "Falha no envio.").slice(0, 180),
+      )}`,
+    );
+  }
+
+  logActivity({
+    kind: "sistema",
+    action: "Envio",
+    summary: "Mensagem enviada pelo WhatsApp",
+    detail: `Uma mensagem de texto foi enviada pelo WhatsApp para ${to} por ${admin.name}. O conteúdo não é registrado no log.`,
+    actorId: admin.id,
+    actorName: admin.name,
+  });
+
+  revalidatePath(WHATSAPP_SETTINGS_PATH);
+  redirect(`${WHATSAPP_SETTINGS_PATH}?ok=enviada`);
 }

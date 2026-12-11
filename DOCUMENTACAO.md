@@ -1168,6 +1168,15 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 163 — Integração do WhatsApp: 403 da Meta, credenciais e envio
+
+- **Causa do 403 na verificação**: o token digitado no painel da Meta não era o mesmo token salvo no site (a tela gera um valor aleatório na primeira abertura, e o valor antigo continuava no banco). O `GET` de `/api/whatsapp/webhook` passou a comparar o token recebido com o valor salvo **e** com `WHATSAPP_VERIFY_TOKEN` do ambiente, sem espaços nas pontas: quem usa a variável da Vercel não fica preso ao valor aleatório do banco (`whatsappVerifyTokenMatches`).
+- **Ajuda na própria tela**: a tela de Configurações → WhatsApp ganhou o aviso de como resolver o 403 e o botão **Abrir teste de verificação**, que abre a mesma chamada da Meta com o token salvo e o `hub.challenge=12345`; se aparecer 12345, o endereço está certo e o que falta é igualar o token na Meta.
+- **Credenciais do envio** em `app_settings`: `whatsapp_phone_number_id`, `whatsapp_access_token` e `whatsapp_app_secret`, com `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET` e `WHATSAPP_API_VERSION` como alternativa do ambiente. A ação `saveWhatsappCredentialsAction` valida o ID (só dígitos), exige 20 caracteres no token e 16 no segredo quando preenchidos, e mantém o valor salvo quando o campo vem em branco. A tela mostra só o fim do token e do segredo.
+- **Envio de texto** por `sendWhatsappText` em `lib/whatsapp.ts`: `POST https://graph.facebook.com/{versão}/{Phone Number ID}/messages` com o texto livre, limite de 15 s, número normalizado (só dígitos; 10 ou 11 dígitos recebem o 55) e o motivo da recusa da Meta de volta na tela. A ação `sendWhatsappMessageAction` grava a mensagem enviada e registra a operação no log geral, sem guardar o texto. A tela tem o quadro **Enviar mensagem**, com o lembrete da janela de 24 horas.
+- **Assinatura dos eventos**: com o segredo do app salvo, o `POST` do webhook confere `X-Hub-Signature-256` (HMAC-SHA256 do corpo cru) e recusa com 401 o evento sem assinatura válida; sem segredo salvo, o primeiro teste continua funcionando sem essa exigência.
+- **Schema v53**: coluna `direction` (`in`/`out`, padrão `in`) em `whatsapp_messages`, criada em `upgradeToV53`; a lista da tela ganhou a coluna **Direção** com os selos **Recebida** e **Enviada**.
+
 ### Rodada 162 — Endereço de retorno de chamada (webhook) do WhatsApp
 
 - **Endereço novo**: `GET` e `POST` em `/api/whatsapp/webhook` (`app/api/whatsapp/webhook/route.ts`). O `GET` responde à verificação da Meta: com `hub.mode=subscribe` e o `hub.verify_token` igual ao token salvo, devolve o `hub.challenge` com status 200; token diferente ou ausente devolve 403. O `POST` recebe os eventos da conta WhatsApp Business, guarda cada mensagem (número, nome do perfil, tipo e texto) em `whatsapp_messages` e responde 200 com `EVENT_RECEIVED`; eventos de outro tipo são ignorados com 404.

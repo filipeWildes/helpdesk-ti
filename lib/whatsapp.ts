@@ -1,27 +1,65 @@
 /**
- * WhatsApp (Cloud API da Meta): token de verificação do webhook e as mensagens
- * recebidas pelo endereço de retorno de chamada.
+ * WhatsApp (Cloud API da Meta): credenciais, token do webhook, envio e mensagens.
  *
- * O token fica em `app_settings` (`whatsapp_verify_token`) e é o mesmo valor que
- * o administrador cola em **Verificar token** no painel da Meta. As mensagens
- * entregues pela Meta ficam em `whatsapp_messages`, na ordem em que chegaram.
+ * As credenciais e o token ficam em `app_settings`, com o ambiente como alternativa:
+ * `whatsapp_phone_number_id`, `whatsapp_access_token`, `whatsapp_app_secret` e
+ * `whatsapp_verify_token`. As mensagens recebidas e as enviadas pelo site ficam em
+ * `whatsapp_messages`, na ordem em que chegaram ou saíram.
  */
 
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { getDb } from "./db";
 import { getSetting, setSetting } from "./settings";
 
 /** Chave do token de verificação do webhook em `app_settings`. */
 export const WHATSAPP_VERIFY_TOKEN_SETTING = "whatsapp_verify_token";
 
+/** Chave do ID do número (Phone Number ID) usado no envio. */
+export const WHATSAPP_PHONE_NUMBER_ID_SETTING = "whatsapp_phone_number_id";
+
+/** Chave do token de acesso permanente (System User Token). */
+export const WHATSAPP_ACCESS_TOKEN_SETTING = "whatsapp_access_token";
+
+/** Chave da chave secreta do app, usada para conferir a assinatura dos eventos. */
+export const WHATSAPP_APP_SECRET_SETTING = "whatsapp_app_secret";
+
 /** Endereço do webhook no próprio site; a Meta chama este caminho. */
 export const WHATSAPP_WEBHOOK_PATH = "/api/whatsapp/webhook";
 
-/** Token salvo no banco; sem ele, vale `WHATSAPP_VERIFY_TOKEN` do ambiente. */
+/** Versão do Graph API usada no envio. */
+export const WHATSAPP_DEFAULT_API_VERSION = "v23.0";
+
+/** Valor salvo no banco; vazio quando nunca foi preenchido. */
+function stored(key: string): string {
+  return (getSetting(key) ?? "").trim();
+}
+
+/** Valor do banco ou, sem ele, do ambiente. */
+function storedOrEnv(key: string, env: string): string {
+  return stored(key) || (process.env[env] ?? "").trim();
+}
+
+/** Token de verificação efetivo (banco ou `WHATSAPP_VERIFY_TOKEN`). */
 export function whatsappVerifyToken(): string {
-  const stored = (getSetting(WHATSAPP_VERIFY_TOKEN_SETTING) ?? "").trim();
-  if (stored) return stored;
-  return (process.env.WHATSAPP_VERIFY_TOKEN ?? "").trim();
+  return storedOrEnv(WHATSAPP_VERIFY_TOKEN_SETTING, "WHATSAPP_VERIFY_TOKEN");
+}
+
+/**
+ * Confere o token que a Meta enviou na verificação.
+ *
+ * Vale o token salvo na tela e também `WHATSAPP_VERIFY_TOKEN` do ambiente: assim o
+ * site funciona tanto por quem cola o token na tela quanto por quem prefere a
+ * variável da Vercel. Espaços nas pontas são ignorados.
+ */
+export function whatsappVerifyTokenMatches(candidate: string): boolean {
+  const value = candidate.trim();
+  if (!value) return false;
+  const accepted = new Set(
+    [stored(WHATSAPP_VERIFY_TOKEN_SETTING), (process.env.WHATSAPP_VERIFY_TOKEN ?? "").trim()].filter(
+      Boolean,
+    ),
+  );
+  return accepted.has(value);
 }
 
 /** Grava o token; vazio apaga o registro e volta a valer o do ambiente. */
@@ -40,6 +78,87 @@ export function ensureWhatsappVerifyToken(): string {
   const current = whatsappVerifyToken();
   if (current) return current;
   return setWhatsappVerifyToken(randomBytes(12).toString("hex"));
+}
+
+/** Credenciais do envio, na ordem banco → ambiente. */
+export interface WhatsappCredentials {
+  phoneNumberId: string;
+  accessToken: string;
+  appSecret: string;
+  apiVersion: string;
+}
+
+export function whatsappCredentials(): WhatsappCredentials {
+  return {
+    phoneNumberId: storedOrEnv(WHATSAPP_PHONE_NUMBER_ID_SETTING, "WHATSAPP_PHONE_NUMBER_ID"),
+    accessToken: storedOrEnv(WHATSAPP_ACCESS_TOKEN_SETTING, "WHATSAPP_ACCESS_TOKEN"),
+    appSecret: storedOrEnv(WHATSAPP_APP_SECRET_SETTING, "WHATSAPP_APP_SECRET"),
+    apiVersion:
+      (process.env.WHATSAPP_API_VERSION ?? "").trim() || WHATSAPP_DEFAULT_API_VERSION,
+  };
+}
+
+/**
+ * Grava as credenciais. Token de acesso e segredo vazios mantêm o valor atual;
+ * o ID do número vazio apaga o registro.
+ */
+export function saveWhatsappCredentials(input: {
+  phoneNumberId: string;
+  accessToken: string;
+  appSecret: string;
+}): void {
+  const phoneNumberId = input.phoneNumberId.replace(/\D+/g, "").slice(0, 40);
+  if (phoneNumberId) {
+    setSetting(WHATSAPP_PHONE_NUMBER_ID_SETTING, phoneNumberId);
+  } else {
+    getDb().prepare("DELETE FROM app_settings WHERE key = ?").run(WHATSAPP_PHONE_NUMBER_ID_SETTING);
+  }
+
+  const accessToken = input.accessToken.trim().slice(0, 600);
+  if (accessToken) setSetting(WHATSAPP_ACCESS_TOKEN_SETTING, accessToken);
+
+  const appSecret = input.appSecret.trim().slice(0, 200);
+  if (appSecret) setSetting(WHATSAPP_APP_SECRET_SETTING, appSecret);
+}
+
+/** Mostra só o fim de um valor secreto, para a tela não exibir o valor inteiro. */
+export function maskSecret(value: string): string {
+  const text = value.trim();
+  if (!text) return "";
+  if (text.length <= 8) return "••••";
+  return `••••${text.slice(-4)}`;
+}
+
+/** Número no formato da Meta: só dígitos, com o código do país. */
+export function normalizeWhatsappPhone(value: string): string {
+  let digits = value.replace(/\D+/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  // Número brasileiro sem o código do país: 10 ou 11 dígitos (DDD + número).
+  if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
+  return digits.slice(0, 20);
+}
+
+/**
+ * Confere a assinatura `X-Hub-Signature-256` dos eventos.
+ *
+ * Sem a chave secreta do app salva, a conferência não é feita e o evento é aceito —
+ * é o caso de quem ainda está no primeiro teste. Com a chave salva, a assinatura
+ * passa a ser obrigatória.
+ */
+export function verifyWhatsappSignature(rawBody: string, header: string): boolean {
+  const secret = whatsappCredentials().appSecret;
+  if (!secret) return true;
+
+  const received = (header ?? "").trim();
+  if (!received.startsWith("sha256=")) return false;
+  const expected = createHmac("sha256", secret).update(rawBody, "utf8").digest("hex");
+  const given = received.slice("sha256=".length);
+  if (given.length !== expected.length) return false;
+  try {
+    return timingSafeEqual(Buffer.from(given, "hex"), Buffer.from(expected, "hex"));
+  } catch {
+    return false;
+  }
 }
 
 /** Rótulo em português de cada tipo de mensagem entregue pela Meta. */
@@ -65,6 +184,9 @@ export function whatsappKindLabel(kind: string): string {
   return KIND_LABELS[key] ?? key;
 }
 
+/** Direção da mensagem na lista: o que o cliente mandou ou o que o site enviou. */
+export type WhatsappDirection = "in" | "out";
+
 export interface WhatsappMessage {
   id: number;
   received_at: string;
@@ -72,20 +194,22 @@ export interface WhatsappMessage {
   name: string;
   kind: string;
   body: string;
+  direction: string;
 }
 
-/** Guarda uma mensagem recebida; chamado pelo webhook a cada evento da Meta. */
+/** Guarda uma mensagem recebida ou enviada; chamado pelo webhook e pelo envio. */
 export function saveWhatsappMessage(input: {
   phone: string;
   name?: string;
   kind?: string;
   body?: string;
+  direction?: WhatsappDirection;
   receivedAt?: string;
 }): void {
   getDb()
     .prepare(
-      `INSERT INTO whatsapp_messages (received_at, phone, name, kind, body)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO whatsapp_messages (received_at, phone, name, kind, body, direction)
+       VALUES (?, ?, ?, ?, ?, ?)`,
     )
     .run(
       input.receivedAt ?? new Date().toISOString(),
@@ -93,14 +217,15 @@ export function saveWhatsappMessage(input: {
       (input.name ?? "").trim().slice(0, 120),
       (input.kind ?? "text").trim().slice(0, 40),
       (input.body ?? "").trim().slice(0, 2000),
+      input.direction === "out" ? "out" : "in",
     );
 }
 
-/** Últimas mensagens recebidas, da mais nova para a mais antiga. */
+/** Últimas mensagens, da mais nova para a mais antiga. */
 export function listWhatsappMessages(limit = 20): WhatsappMessage[] {
   return getDb()
     .prepare(
-      `SELECT id, received_at, phone, name, kind, body
+      `SELECT id, received_at, phone, name, kind, body, COALESCE(direction, 'in') AS direction
          FROM whatsapp_messages
         ORDER BY id DESC
         LIMIT ?`,
@@ -114,4 +239,79 @@ export function whatsappMessageCount(): number {
     total: number;
   };
   return row.total;
+}
+
+/** Resultado do envio: ou a Meta aceitou, ou o motivo volta para a tela. */
+export interface WhatsappSendResult {
+  ok: boolean;
+  error?: string;
+}
+
+/**
+ * Envia uma mensagem de texto pela Cloud API.
+ *
+ * Vale a janela de 24 horas da Meta: texto livre só depois de o cliente escrever.
+ * Para iniciar a conversa, é preciso um modelo (template) aprovado no painel.
+ */
+export async function sendWhatsappText(to: string, body: string): Promise<WhatsappSendResult> {
+  const credentials = whatsappCredentials();
+  if (!credentials.phoneNumberId || !credentials.accessToken) {
+    return {
+      ok: false,
+      error: "Preencha o ID do número e o token de acesso antes de enviar.",
+    };
+  }
+
+  const phone = normalizeWhatsappPhone(to);
+  if (phone.length < 10) {
+    return { ok: false, error: "Informe o número do destinatário com DDD e código do país." };
+  }
+
+  const text = body.trim().slice(0, 4096);
+  if (!text) return { ok: false, error: "Escreva a mensagem antes de enviar." };
+
+  const url = `https://graph.facebook.com/${credentials.apiVersion}/${credentials.phoneNumberId}/messages`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${credentials.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: phone,
+        type: "text",
+        text: { preview_url: false, body: text },
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    return { ok: false, error: "Não foi possível falar com a Meta. Verifique a conexão e tente de novo." };
+  }
+
+  const raw = await response.text();
+  let parsed: unknown = null;
+  try {
+    parsed = raw ? JSON.parse(raw) : null;
+  } catch {
+    parsed = null;
+  }
+
+  if (!response.ok) {
+    const detail = parsed as
+      | { error?: { error_user_msg?: string; message?: string } }
+      | null;
+    const message =
+      detail?.error?.error_user_msg?.trim() ||
+      detail?.error?.message?.trim() ||
+      `A Meta recusou o envio (HTTP ${response.status}).`;
+    return { ok: false, error: message.slice(0, 300) };
+  }
+
+  saveWhatsappMessage({ phone, kind: "text", body: text, direction: "out" });
+  return { ok: true };
 }

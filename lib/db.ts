@@ -13,7 +13,7 @@ const DB_FILE = path.join(DATA_DIR, "helpdesk.db");
  * passo condicionado à versão (`if (version < 3) ...`) e incrementar esta constante.
  * O controle fica no `PRAGMA user_version`, gravado dentro da mesma transação da migração.
  */
-const SCHEMA_VERSION = 52;
+const SCHEMA_VERSION = 53;
 
 type GlobalWithDb = typeof globalThis & { __helpdeskDb?: DatabaseSync };
 const globalRef = globalThis as GlobalWithDb;
@@ -214,6 +214,7 @@ function migrate(db: DatabaseSync) {
     if (version < 50) upgradeToV50(db);
     if (version < 51) upgradeToV51(db);
     if (version < 52) upgradeToV52(db);
+    if (version < 53) upgradeToV53(db);
     markSchemaVersion(db, SCHEMA_VERSION);
     db.exec("COMMIT");
   } catch (error) {
@@ -2102,6 +2103,18 @@ function upgradeToV47(db: DatabaseSync) {
  * v51 — lixeira dos rascunhos: o rascunho excluído da lista do usuário recebe
  * `ticket_drafts.deleted_at` e passa para a aba Rascunhos Excluídos da Lixeira.
  */
+/**
+ * v53 — direção das mensagens do WhatsApp (`in` recebida, `out` enviada pelo site).
+ *
+ * O envio pela Cloud API não criava linha nenhuma: a tela mostrava só o que a Meta
+ * entregava. Com a coluna, a mesma lista mostra a resposta enviada daqui.
+ */
+function upgradeToV53(db: DatabaseSync) {
+  if (tableExists(db, "whatsapp_messages") && !columnExists(db, "whatsapp_messages", "direction")) {
+    db.exec("ALTER TABLE whatsapp_messages ADD COLUMN direction TEXT NOT NULL DEFAULT 'in'");
+  }
+}
+
 /**
  * v52 — mensagens do WhatsApp entregues pelo webhook (`/api/whatsapp/webhook`).
  *

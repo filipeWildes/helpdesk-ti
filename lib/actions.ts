@@ -17,7 +17,7 @@ export { createDashboardBlockAction, updateDashboardBlockAction, deleteDashboard
 export { createFormFieldAction, updateFormFieldAction, deleteFormFieldAction, moveFormFieldAction, toggleFormFieldAction } from "./controllers/form-fields";
 export { createPrinterAction, updatePrinterAction, deletePrinterAction, createSupplyAction, updateSupplyAction, deleteSupplyAction, createSupplyMovementAction, undoSupplyMovementAction } from "./controllers/printing";
 export { clearActivityLogAction } from "./controllers/activity";
-export { saveWhatsappVerifyTokenAction } from "./controllers/whatsapp";
+export { saveWhatsappVerifyTokenAction, saveWhatsappCredentialsAction, sendWhatsappMessageAction } from "./controllers/whatsapp";
 export {
   saveEmailCredentialsAction,
   saveEmailSenderAction,

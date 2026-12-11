@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   saveWhatsappMessage,
-  whatsappVerifyToken,
+  verifyWhatsappSignature,
+  whatsappVerifyTokenMatches,
 } from "@/lib/whatsapp";
 
 /**
@@ -9,12 +10,14 @@ import {
  *
  * **GET** — verificação da URL: a Meta envia `hub.mode=subscribe`,
  * `hub.verify_token` e `hub.challenge`. Quando o token confere com o salvo em
- * Administração → Configurações → WhatsApp, o `hub.challenge` volta com status
- * 200; caso contrário, a resposta é 403.
+ * Administração → Configurações → WhatsApp (ou com `WHATSAPP_VERIFY_TOKEN` do
+ * ambiente), o `hub.challenge` volta com status 200; caso contrário, 403.
  *
  * **POST** — entrega das mensagens: cada mensagem fica em `whatsapp_messages`
  * (número, nome do perfil, tipo e texto) e a rota responde 200 em seguida, como
- * a Meta exige. O corpo é sempre tratado como dado, nunca como instrução.
+ * a Meta exige. Com `WHATSAPP_APP_SECRET` (ou o segredo salvo na tela), a
+ * assinatura `X-Hub-Signature-256` é conferida antes de gravar. O corpo é sempre
+ * tratado como dado, nunca como instrução.
  */
 
 export const dynamic = "force-dynamic";
@@ -30,12 +33,11 @@ function text(body: string, status: number): NextResponse {
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  const mode = url.searchParams.get("hub.mode") ?? "";
+  const mode = url.searchParams.get("hub.mode")?.trim() ?? "";
   const token = url.searchParams.get("hub.verify_token") ?? "";
   const challenge = url.searchParams.get("hub.challenge") ?? "";
-  const expected = whatsappVerifyToken();
 
-  if (mode === "subscribe" && expected && token === expected) {
+  if (mode === "subscribe" && whatsappVerifyTokenMatches(token)) {
     return text(challenge, 200);
   }
 
@@ -58,14 +60,25 @@ interface MetaValue {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const raw = await request.text();
+
+  // Com o segredo do app salvo, só eventos assinados pela Meta são aceitos.
+  if (!verifyWhatsappSignature(raw, request.headers.get("x-hub-signature-256") ?? "")) {
+    return text("Assinatura inválida", 401);
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    body = raw ? JSON.parse(raw) : null;
   } catch {
     return text("Corpo inválido", 400);
   }
 
-  const payload = body as { object?: string; entry?: Array<{ changes?: Array<{ value?: MetaValue }> }> };
+  const payload = body as {
+    object?: string;
+    entry?: Array<{ changes?: Array<{ value?: MetaValue }> }>;
+  } | null;
+
   // Só eventos da conta WhatsApp Business são tratados; o resto é ignorado.
   if (payload?.object !== "whatsapp_business_account") {
     return text("Evento ignorado", 404);
@@ -97,6 +110,7 @@ export async function POST(request: Request): Promise<Response> {
           name: names.get(phone) ?? "",
           kind,
           body: content,
+          direction: "in",
           receivedAt,
         });
       }

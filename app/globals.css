@@ -329,6 +329,9 @@ main table[data-columns-table] tbody td [data-photo-toggle] {
   .alert-inline-info {
     @apply border-indigo-200 border-l-indigo-500 bg-indigo-50 text-indigo-800;
   }
+  .alert-inline-warning {
+    @apply border-amber-200 border-l-amber-500 bg-amber-50 text-amber-800;
+  }
 }
 
 /* Cabeçalhos ordenáveis, aplicados a todas as tabelas de dados. */
