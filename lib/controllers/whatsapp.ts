@@ -13,6 +13,7 @@ import { requireAdmin } from "../auth";
 import { WHATSAPP_INBOX_PATH, WHATSAPP_SETTINGS_PATH } from "../routes";
 import { setWhatsappIntakeInstructions } from "../settings";
 import {
+  getWhatsappMessage,
   saveWhatsappCredentials,
   sendWhatsappText,
   setWhatsappVerifyToken,
@@ -101,20 +102,23 @@ export async function saveWhatsappIntakeInstructionsAction(formData: FormData): 
   redirect(`${WHATSAPP_SETTINGS_PATH}?ok=instrucoes`);
 }
 
-/** Envia uma mensagem de texto pela Cloud API e volta com o resultado na tela. */
+/**
+ * Envia uma mensagem de texto pela Cloud API. O resultado volta na URL com
+ * `teste=1`, para a janela do teste de envio reabrir com o aviso dentro dela.
+ */
 export async function sendWhatsappMessageAction(formData: FormData): Promise<void> {
   const admin = await requireAdmin();
   const to = String(formData.get("to") ?? "").trim();
   const body = String(formData.get("body") ?? "").trim();
 
   if (!to || !body) {
-    redirect(`${WHATSAPP_SETTINGS_PATH}?erro=dados_envio`);
+    redirect(`${WHATSAPP_SETTINGS_PATH}?teste=1&erro=dados_envio`);
   }
 
   const result = await sendWhatsappText(to, body);
   if (!result.ok) {
     redirect(
-      `${WHATSAPP_SETTINGS_PATH}?erro=envio&motivo=${encodeURIComponent(
+      `${WHATSAPP_SETTINGS_PATH}?teste=1&erro=envio&motivo=${encodeURIComponent(
         (result.error ?? "Falha no envio.").slice(0, 180),
       )}`,
     );
@@ -130,5 +134,40 @@ export async function sendWhatsappMessageAction(formData: FormData): Promise<voi
   });
 
   revalidatePath(WHATSAPP_SETTINGS_PATH);
-  redirect(`${WHATSAPP_SETTINGS_PATH}?ok=enviada`);
+  redirect(`${WHATSAPP_SETTINGS_PATH}?teste=1&ok=enviada`);
+}
+
+/**
+ * Reenvia o texto de uma mensagem já guardada para o mesmo número. O botão
+ * **Reenviar** da lista do teste de envio usa esta ação.
+ */
+export async function resendWhatsappMessageAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const id = Number(String(formData.get("id") ?? "").replace(/\D+/g, ""));
+  const message = Number.isFinite(id) && id > 0 ? getWhatsappMessage(id) : null;
+
+  if (!message || !message.body.trim()) {
+    redirect(`${WHATSAPP_SETTINGS_PATH}?teste=1&erro=mensagem`);
+  }
+
+  const result = await sendWhatsappText(message.phone, message.body);
+  if (!result.ok) {
+    redirect(
+      `${WHATSAPP_SETTINGS_PATH}?teste=1&erro=reenvio&motivo=${encodeURIComponent(
+        (result.error ?? "Falha no envio.").slice(0, 180),
+      )}`,
+    );
+  }
+
+  logActivity({
+    kind: "sistema",
+    action: "Envio",
+    summary: "Mensagem reenviada pelo WhatsApp",
+    detail: `O texto de uma mensagem foi reenviado pelo WhatsApp para ${message.phone} por ${admin.name}. O conteúdo não é registrado no log.`,
+    actorId: admin.id,
+    actorName: admin.name,
+  });
+
+  revalidatePath(WHATSAPP_SETTINGS_PATH);
+  redirect(`${WHATSAPP_SETTINGS_PATH}?teste=1&ok=enviada`);
 }

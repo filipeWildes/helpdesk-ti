@@ -233,6 +233,18 @@ export function listWhatsappMessages(limit = 20): WhatsappMessage[] {
     .all(limit) as unknown as WhatsappMessage[];
 }
 
+/** Uma mensagem pelo id; `null` quando ela não existe mais. */
+export function getWhatsappMessage(id: number): WhatsappMessage | null {
+  const row = getDb()
+    .prepare(
+      `SELECT id, received_at, phone, name, kind, body, COALESCE(direction, 'in') AS direction
+         FROM whatsapp_messages
+        WHERE id = ?`,
+    )
+    .get(id) as unknown as WhatsappMessage | undefined;
+  return row ?? null;
+}
+
 /** Total de mensagens guardadas, para o resumo da tela. */
 export function whatsappMessageCount(): number {
   const row = getDb().prepare("SELECT COUNT(*) AS total FROM whatsapp_messages").get() as {

@@ -1168,6 +1168,19 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 166 — Teste de envio do WhatsApp em modal
+
+- **Botão Teste de envio** no topo de Administração → Configurações → WhatsApp (`/admin/configuracoes/whatsapp`), ao lado do título. Ele abre um modal com os dois quadros que antes ficavam soltos na tela: **Enviar mensagem** e **Mensagens**.
+- **Quadro Enviar mensagem**: número e texto, com o botão **Enviar** pela Cloud API. O resultado (enviada, dados faltando ou recusa da Meta) aparece dentro do próprio modal: a ação volta com `?teste=1&ok=…` ou `?teste=1&erro=…` e a janela reabre aberta.
+- **Quadro Mensagens**: lista com Nº, Data, Direção, Número, Nome, Tipo, Mensagem e a coluna **Ações**, com o botão **Reenviar** em cada linha de texto. O reenvio usa `resendWhatsappMessageAction`, que lê a mensagem por `getWhatsappMessage` e manda o mesmo texto para o mesmo número.
+- Os avisos de envio saíram do topo da tela e passaram para o modal; a página manteve só os avisos de token, credenciais e prompt.
+- Componente novo: `components/whatsapp-send-test-modal.tsx`, com o `ModalForm` do projeto (X, Esc e clique fora do conteúdo não fecha).
+
+### Rodada 165 — Botão Configurações fora da caixa de entrada do WhatsApp
+
+- O botão **Configurações** saiu do quadro **Últimas entradas analisadas** da caixa de entrada do WhatsApp (`/admin/whatsapp/entrada`). O botão **Verificar** continua no mesmo lugar, e a tela ainda aponta o caminho de Administração → Configurações → WhatsApp nos textos de ajuda e na dica do quadro.
+- Os imports que só serviam ao botão (`Link`, `WHATSAPP_SETTINGS_PATH`, `buttonSecondary` e `Icon`) saíram da página.
+
 ### Rodada 164 — Caixa de saída de e-mails e módulo WhatsApp
 
 - **Caixa de saída**, logo abaixo de **Caixa de entrada** na cascata E-mail (`/admin/email/saida`): a IA lê os e-mails da pasta de enviados da conta Microsoft vinculada (`listMicrosoftSentEmails`, Graph `/me/mailFolders/sentitems/messages`) e a tela repete a caixa de entrada — busca, filtro de situação, colunas, leitura da mensagem em modal e **Gerar chamado**. Quem escreveu a mensagem é o dono da conta vinculada, e o chamado nasce com o canal E-mail. A verificação tem botão próprio e só roda quando pedida; a coluna da lista mostra **Para:** com os destinatários.

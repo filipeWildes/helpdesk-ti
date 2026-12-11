@@ -3,19 +3,16 @@ import {
   saveWhatsappCredentialsAction,
   saveWhatsappIntakeInstructionsAction,
   saveWhatsappVerifyTokenAction,
-  sendWhatsappMessageAction,
 } from "@/lib/actions";
 import { requireAdmin } from "@/lib/auth";
 import { WHATSAPP_INBOX_PATH } from "@/lib/routes";
 import { whatsappIntakeInstructions } from "@/lib/settings";
-import { formatDateTime } from "@/lib/types";
 import {
   WHATSAPP_WEBHOOK_PATH,
   ensureWhatsappVerifyToken,
   listWhatsappMessages,
   maskSecret,
   whatsappCredentials,
-  whatsappKindLabel,
   whatsappMessageCount,
   whatsappVerifyToken,
 } from "@/lib/whatsapp";
@@ -29,6 +26,7 @@ import {
   labelClass,
 } from "@/components/ui";
 import { Icon } from "@/components/icons";
+import { WhatsappSendTestModal } from "@/components/whatsapp-send-test-modal";
 
 /**
  * Configurações do WhatsApp: o endereço de retorno de chamada (webhook) que a
@@ -77,15 +75,24 @@ export default async function WhatsappSettingsPage({
     numero_id: "O ID do número deve ter só dígitos; nada foi alterado.",
     token_acesso: "O token de acesso tem menos de 20 caracteres; nada foi alterado.",
     segredo: "A chave secreta do app tem menos de 16 caracteres; nada foi alterado.",
-    dados_envio: "Informe o número e o texto da mensagem.",
-    envio: `A Meta recusou o envio: ${motivo || "sem detalhe."}`,
   };
+  const feedback = errorText[erro] ? errorText[erro] : "";
 
   return (
     <>
       <PageHeader
         title="Configurações do WhatsApp"
         subtitle="Endereço de retorno de chamada (webhook), credenciais e mensagens usados pela Meta para integrar o WhatsApp ao sistema."
+        action={
+          <WhatsappSendTestModal
+            messages={messages}
+            total={total}
+            ok={ok}
+            erro={erro}
+            motivo={motivo}
+            defaultOpen={read("teste") === "1"}
+          />
+        }
       />
 
       {ok === "token" ? (
@@ -96,25 +103,14 @@ export default async function WhatsappSettingsPage({
         <div className="alert-inline alert-inline-success">Credenciais do WhatsApp salvas.</div>
       ) : null}
 
-      {ok === "enviada" ? (
-        <div className="alert-inline alert-inline-success">Mensagem enviada pela Cloud API.</div>
-      ) : null}
-
       {ok === "instrucoes" ? (
         <div className="alert-inline alert-inline-success">
           Prompt da análise das mensagens salvo.
         </div>
       ) : null}
 
-      {erro ? (
-        <div className="alert-inline alert-inline-error">{errorText[erro] ?? "Nada foi alterado."}</div>
-      ) : null}
-
-      {erro === "envio" ? (
-        <div className="alert-inline alert-inline-warning">
-          Texto livre só pode ser enviado até 24 horas depois da última mensagem do cliente. Depois
-          desse prazo, a Meta exige um modelo (template) aprovado no painel.
-        </div>
+      {feedback ? (
+        <div className="alert-inline alert-inline-error">{feedback}</div>
       ) : null}
 
       <Card className="p-4">
@@ -354,157 +350,6 @@ export default async function WhatsappSettingsPage({
         </form>
       </Card>
 
-      <Card className="mt-3 p-4">
-        <h2 className="font-semibold text-slate-900">Enviar mensagem</h2>
-        <p className="mt-1 text-xs text-slate-500">
-          Envio de texto livre pela Cloud API. Use o número com DDD e código do país (só o DDD já
-          recebe o 55). A Meta aceita texto livre até 24 horas depois da última mensagem do cliente.
-        </p>
-
-        <form action={sendWhatsappMessageAction} className="mt-3 grid gap-3 md:grid-cols-4">
-          <div className="md:col-span-1">
-            <label className={labelClass} htmlFor="whatsapp-send-to">
-              Número
-            </label>
-            <input
-              id="whatsapp-send-to"
-              name="to"
-              inputMode="tel"
-              autoComplete="off"
-              placeholder="Ex.: 11 91234-5678"
-              className={`${inputClass} font-mono text-xs`}
-            />
-          </div>
-          <div className="md:col-span-3">
-            <label className={labelClass} htmlFor="whatsapp-send-body">
-              Mensagem
-            </label>
-            <div className="flex flex-wrap items-end gap-2">
-              <input
-                id="whatsapp-send-body"
-                name="body"
-                maxLength={4096}
-                autoComplete="off"
-                placeholder="Texto da mensagem"
-                className={`${inputClass} min-w-64 flex-1`}
-              />
-              <button type="submit" className={buttonPrimary}>
-                <Icon name="seta" className="h-4 w-4" />
-                Enviar
-              </button>
-            </div>
-          </div>
-        </form>
-      </Card>
-
-      <Card className="mt-3 p-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="font-semibold text-slate-900">Mensagens</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              As últimas {messages.length} de {total} {total === 1 ? "mensagem" : "mensagens"}{" "}
-              recebidas pela Meta e enviadas por esta tela. O texto chega como dado, sem gerar
-              chamado automaticamente.
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-3 overflow-hidden rounded-xl border border-slate-200">
-          {messages.length ? (
-            <div className="table-scroll max-h-96 overflow-auto">
-              <table
-                data-columns-table
-                className="min-w-full divide-y divide-slate-200/70 text-sm [&_td]:border-r [&_td]:border-slate-100 [&_td:last-child]:border-r-0 [&_th]:border-r [&_th]:border-slate-100 [&_th:last-child]:border-r-0"
-              >
-                <thead className="sticky top-0 z-10 bg-white">
-                  <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    <th data-column="numero" data-sort="none" className="w-16 px-3 py-3 text-center">
-                      Nº
-                    </th>
-                    <th data-column="data" className="px-3 py-3">
-                      Data
-                    </th>
-                    <th data-column="direcao" className="px-3 py-3">
-                      Direção
-                    </th>
-                    <th data-column="numero_origem" className="px-3 py-3">
-                      Número
-                    </th>
-                    <th data-column="nome" className="px-3 py-3">
-                      Nome
-                    </th>
-                    <th data-column="tipo" className="px-3 py-3">
-                      Tipo
-                    </th>
-                    <th data-column="mensagem" className="w-full px-3 py-3">
-                      Mensagem
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 bg-white">
-                  {messages.map((message) => (
-                    <tr key={message.id} className="align-middle hover:bg-slate-50">
-                      <td
-                        data-column="numero"
-                        data-row-number
-                        className="px-3 py-3 text-center text-xs text-slate-500 tabular-nums"
-                      />
-                      <td
-                        data-column="data"
-                        className="whitespace-nowrap px-3 py-3 text-xs text-slate-600"
-                      >
-                        {formatDateTime(message.received_at)}
-                      </td>
-                      <td data-column="direcao" className="whitespace-nowrap px-3 py-3">
-                        <span
-                          className={`${cellTag} ${
-                            message.direction === "out"
-                              ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                              : "bg-sky-50 text-sky-700 ring-sky-200"
-                          }`}
-                        >
-                          {message.direction === "out" ? "Enviada" : "Recebida"}
-                        </span>
-                      </td>
-                      <td
-                        data-column="numero_origem"
-                        className="whitespace-nowrap px-3 py-3 font-mono text-xs text-slate-700"
-                      >
-                        {message.phone}
-                      </td>
-                      <td data-column="nome" className="px-3 py-3">
-                        <p className="font-medium text-slate-800">{message.name || "—"}</p>
-                      </td>
-                      <td data-column="tipo" className="whitespace-nowrap px-3 py-3">
-                        <span
-                          className={`${cellTag} ${
-                            message.kind === "text"
-                              ? "bg-slate-50 text-slate-700 ring-slate-200"
-                              : "bg-violet-50 text-violet-700 ring-violet-200"
-                          }`}
-                        >
-                          {whatsappKindLabel(message.kind)}
-                        </span>
-                      </td>
-                      <td data-column="mensagem" className="px-3 py-3">
-                        <p className="break-words text-slate-700">{message.body || "—"}</p>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="px-6 py-10 text-center">
-              <p className="text-sm font-semibold text-slate-700">Nenhuma mensagem</p>
-              <p className="mt-1 text-sm text-slate-500">
-                Depois de verificar a URL e o token no painel da Meta, as mensagens do número
-                conectado aparecem aqui. As enviadas por esta tela também entram na lista.
-              </p>
-            </div>
-          )}
-        </div>
-      </Card>
     </>
   );
 }

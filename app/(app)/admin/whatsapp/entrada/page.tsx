@@ -1,12 +1,9 @@
-import Link from "next/link";
 import { syncMicrosoftIntakeAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { WHATSAPP_SETTINGS_PATH } from "@/lib/routes";
 import { whatsappMessageCount } from "@/lib/whatsapp";
-import { Card, ListHeader, PageHeader, buttonPrimary, buttonSecondary, inputClass } from "@/components/ui";
+import { Card, ListHeader, PageHeader, buttonPrimary, inputClass } from "@/components/ui";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
-import { Icon } from "@/components/icons";
 import { IntakeEntriesTable, type IntakeEntryRow } from "@/components/intake-table";
 import { PendingSubmit } from "@/components/email/pending-submit";
 
@@ -146,10 +143,6 @@ export default async function WhatsappInboxPage({
           count={`${items.length} ${items.length === 1 ? "entrada" : "entradas"}`}
           right={
             <div className="flex flex-wrap items-center gap-2">
-              <Link href={WHATSAPP_SETTINGS_PATH} className={`${buttonSecondary} whitespace-nowrap`}>
-                <Icon name="admin" className="h-4 w-4" />
-                Configurações
-              </Link>
               <form action={syncMicrosoftIntakeAction}>
                 <input type="hidden" name="origem" value="whatsapp" />
                 <PendingSubmit
