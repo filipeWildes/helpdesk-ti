@@ -25,6 +25,9 @@ export const EMAIL_SETTINGS_PATH = "/admin/email/configuracoes";
 /** Caixa de entrada do módulo E-mail: as entradas analisadas pela IA. */
 export const EMAIL_INBOX_PATH = "/admin/email/entrada";
 
+/** Caixa de saída do módulo E-mail: os e-mails enviados pela conta Microsoft. */
+export const EMAIL_OUTBOX_PATH = "/admin/email/saida";
+
 /** Entradas que saíram da caixa de entrada sem gerar chamado. */
 export const EMAIL_DISMISSED_PATH = "/admin/email/dispensados";
 
@@ -34,6 +37,10 @@ export const TEAMS_INBOX_PATH = "/admin/teams/entrada";
 
 /** Configurações do Teams, no modelo das Configurações de e-mail. */
 export const TEAMS_SETTINGS_PATH = "/admin/teams/configuracoes";
+
+/** Módulo WhatsApp: a caixa de entrada das mensagens recebidas pela Meta. */
+export const WHATSAPP_PATH = "/admin/whatsapp";
+export const WHATSAPP_INBOX_PATH = "/admin/whatsapp/entrada";
 
 /** Configurações de I.A., onde ficam as credenciais do Microsoft Graph. */
 export const AI_SETTINGS_PATH = "/admin/configuracoes/ia";

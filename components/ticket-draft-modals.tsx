@@ -55,7 +55,9 @@ export function TicketDraftModals({
             editBasePath={basePath}
             canPickRequester={
               user.role !== "solicitante" &&
-              reviewDraft.payload.intakeSource === "email" &&
+              (reviewDraft.payload.intakeSource === "email" ||
+                reviewDraft.payload.intakeSource === "email-out" ||
+                reviewDraft.payload.intakeSource === "whatsapp") &&
               !reviewDraft.payload.requesterLocked
             }
           />

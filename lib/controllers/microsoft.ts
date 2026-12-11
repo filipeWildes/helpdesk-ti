@@ -17,9 +17,11 @@ import {
   AI_SETTINGS_PATH,
   EMAIL_DISMISSED_PATH,
   EMAIL_INBOX_PATH,
+  EMAIL_OUTBOX_PATH,
   EMAIL_SETTINGS_PATH,
   TEAMS_INBOX_PATH,
   TEAMS_SETTINGS_PATH,
+  WHATSAPP_INBOX_PATH,
 } from "../routes";
 import {
   disconnectMicrosoftAccount,
@@ -33,6 +35,7 @@ import {
   purgeDismissedIntakeItem,
   restoreDismissedIntakeItem,
   syncMicrosoftIntake,
+  syncWhatsappIntake,
 } from "../microsoft-intake";
 import {
   setMicrosoftAnalysisMinutes,
@@ -193,6 +196,16 @@ export async function saveMicrosoftConfigLabelAction(formData: FormData): Promis
   redirect(withQuery(back, "ok=microsoft-nome"));
 }
 
+/** Caixa de entrada que mostra o resultado de cada origem lida. */
+function inboxPath(
+  source: "email" | "email-out" | "teams" | "whatsapp" | "ambos",
+): string {
+  if (source === "teams") return TEAMS_INBOX_PATH;
+  if (source === "email-out") return EMAIL_OUTBOX_PATH;
+  if (source === "whatsapp") return WHATSAPP_INBOX_PATH;
+  return EMAIL_INBOX_PATH;
+}
+
 /**
  * Prepara o chamado da entrada: a IA lê a mensagem e todo o histórico de
  * respostas e encaminhamentos relacionados (e-mail) ou do chat 1:1 (Teams) e
@@ -204,12 +217,18 @@ export async function generateIntakeTicketAction(formData: FormData): Promise<vo
   const user = await requireUser();
   if (user.role === "solicitante") redirect("/chamados");
   const id = Number(formData.get("id") ?? 0);
-  const inbox =
-    String(formData.get("origem") ?? "") === "teams" ? TEAMS_INBOX_PATH : EMAIL_INBOX_PATH;
+  const rawOrigem = String(formData.get("origem") ?? "");
+  const origem =
+    rawOrigem === "teams" || rawOrigem === "email-out" || rawOrigem === "whatsapp"
+      ? rawOrigem
+      : "email";
+  const inbox = inboxPath(origem);
   const result = await prepareIntakeTicket({ userId: user.id, itemId: id });
 
   revalidatePath(EMAIL_INBOX_PATH);
+  revalidatePath(EMAIL_OUTBOX_PATH);
   revalidatePath(TEAMS_INBOX_PATH);
+  revalidatePath(WHATSAPP_INBOX_PATH);
 
   if (!result.ok) {
     logActivity({
@@ -282,16 +301,24 @@ export async function purgeDismissedIntakeItemAction(formData: FormData): Promis
 export async function syncMicrosoftIntakeAction(formData: FormData): Promise<void> {
   const user = await requireUser();
   const raw = String(formData.get("origem") ?? "");
-  const source = raw === "email" || raw === "teams" ? raw : "ambos";
+  const source =
+    raw === "email" || raw === "teams" || raw === "email-out" || raw === "whatsapp"
+      ? raw
+      : "ambos";
 
-  const result = await syncMicrosoftIntake({ userId: user.id, source, limit: 5 });
+  const result =
+    source === "whatsapp"
+      ? await syncWhatsappIntake({ userId: user.id, limit: 10 })
+      : await syncMicrosoftIntake({ userId: user.id, source, limit: 5 });
   // Cada caixa de entrada mostra o resultado da própria origem.
-  const inbox = source === "teams" ? TEAMS_INBOX_PATH : EMAIL_INBOX_PATH;
+  const inbox = inboxPath(source);
 
   revalidatePath("/chamados");
   revalidatePath("/", "layout");
   revalidatePath(EMAIL_INBOX_PATH);
+  revalidatePath(EMAIL_OUTBOX_PATH);
   revalidatePath(TEAMS_INBOX_PATH);
+  revalidatePath(WHATSAPP_INBOX_PATH);
 
   if (!result.ok) {
     logActivity({

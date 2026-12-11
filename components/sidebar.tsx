@@ -43,6 +43,14 @@ const emailInboxItem: NavItem = {
   isActive: (p) => p.startsWith("/admin/email/entrada"),
 };
 
+/** Caixa de saída do módulo E-mail: os e-mails enviados pela conta Microsoft. */
+const emailOutboxItem: NavItem = {
+  href: "/admin/email/saida",
+  label: "Caixa de saída",
+  icon: "seta",
+  isActive: (p) => p.startsWith("/admin/email/saida"),
+};
+
 /** Rascunhos salvos: ficam aqui até o usuário enviar ou excluir. */
 const draftsItem: NavItem = {
   href: "/chamados/rascunhos",
@@ -134,6 +142,7 @@ const emailItems: NavItem[] = [
     isActive: (p) => p.startsWith("/admin/email/novo") || p.startsWith("/admin/email/previa"),
   },
   emailInboxItem,
+  emailOutboxItem,
   {
     href: "/admin/email/rascunhos",
     label: "Rascunhos",
@@ -165,6 +174,19 @@ const teamsItems: NavItem[] = [
     label: "Caixa de entrada",
     icon: "chamados",
     isActive: (p) => p.startsWith("/admin/teams/entrada"),
+  },
+];
+
+/**
+ * Módulo WhatsApp: a caixa de entrada das mensagens recebidas pela Cloud API da
+ * Meta. Fica abaixo do Teams, com a mesma leitura e geração de chamados.
+ */
+const whatsappItems: NavItem[] = [
+  {
+    href: "/admin/whatsapp/entrada",
+    label: "Caixa de entrada",
+    icon: "celular",
+    isActive: (p) => p.startsWith("/admin/whatsapp/entrada"),
   },
 ];
 
@@ -319,6 +341,7 @@ export function Sidebar({
   const [configuracoesOpen, setConfiguracoesOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [teamsOpen, setTeamsOpen] = useState(false);
+  const [whatsappOpen, setWhatsappOpen] = useState(false);
   const ticketsActive = pathname.startsWith("/chamados");
   // Técnico enxerga em Cadastros apenas Usuários e Setores, com os dados da própria filial.
   const visibleRegisterItems = isAdmin
@@ -336,6 +359,7 @@ export function Sidebar({
     databaseSettingsItem.isActive(pathname);
   const emailActive = emailItems.some((item) => item.isActive(pathname));
   const teamsActive = teamsItems.some((item) => item.isActive(pathname));
+  const whatsappActive = whatsappItems.some((item) => item.isActive(pathname));
   const adminActive =
     cadastrosActive ||
     configuracoesActive ||
@@ -448,6 +472,22 @@ export function Sidebar({
               onToggle={() => setTeamsOpen((open) => !open)}
             >
               {teamsItems.map((item) => (
+                <NavLinkItem key={item.href} item={item} pathname={pathname} />
+              ))}
+            </NavCascade>
+          </div>
+        ) : null}
+
+        {isAdmin ? (
+          <div className="shrink-0 md:mt-1">
+            <NavCascade
+              label="WhatsApp"
+              icon="celular"
+              open={whatsappOpen}
+              active={whatsappActive}
+              onToggle={() => setWhatsappOpen((open) => !open)}
+            >
+              {whatsappItems.map((item) => (
                 <NavLinkItem key={item.href} item={item} pathname={pathname} />
               ))}
             </NavCascade>

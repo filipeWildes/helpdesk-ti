@@ -54,7 +54,7 @@ export interface TicketDraftPayload {
   /** Entrada do Microsoft 365 (e-mail ou Teams) que originou o chamado. */
   intakeItemId?: number | null;
   /** Canal da entrada que originou o rascunho. */
-  intakeSource?: "email" | "teams";
+  intakeSource?: "email" | "email-out" | "teams" | "whatsapp";
   /** Remetente já cadastrado: o solicitante entra fixo, sem caixa de busca. */
   requesterLocked?: boolean;
   /** Classificação aplicada na análise, mostrada na confirmação do chamado. */

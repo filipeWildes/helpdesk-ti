@@ -20,10 +20,11 @@ import {
   microsoftChatThreadText,
   microsoftEmailThreadText,
   listMicrosoftEmails,
+  listMicrosoftSentEmails,
   microsoftAccessToken,
   microsoftConnection,
 } from "./microsoft";
-import { listEquipmentByUser } from "./queries";
+import { listChannels, listEquipmentByUser } from "./queries";
 import { createTicketDraft, deleteUserDrafts, type TicketDraftPayload } from "./ticket-drafts";
 import {
   getSetting,
@@ -33,6 +34,7 @@ import {
   setSetting,
   teamsAnalysisMinutes,
   teamsIntakeInstructions,
+  whatsappIntakeInstructions,
 } from "./settings";
 import { classifyTicketText, type TicketIntake } from "./ticket-intake";
 
@@ -41,14 +43,28 @@ const FIRST_SYNC_HOURS = 48;
 /** Última passagem da verificação automática: e-mail e Teams têm tempos próprios. */
 const AUTO_SYNC_EMAIL_SETTING = "microsoft_last_sync_at";
 const AUTO_SYNC_TEAMS_SETTING = "microsoft_last_sync_teams_at";
+/** Canais com leitura só manual: a caixa de saída e o WhatsApp. */
+const LAST_SYNC_EMAIL_OUT_SETTING = "microsoft_last_sync_email_out_at";
+const LAST_SYNC_WHATSAPP_SETTING = "whatsapp_last_sync_at";
 
-/** Marca a passagem de um canal (ou dos dois, em "ambos"). */
+/** Marca a passagem de um canal (ou de todos, em "ambos"). */
 function markSync(source: IntakeSource, at: string): void {
+  if (source === "email-out" || source === "whatsapp") {
+    setSetting(
+      source === "whatsapp" ? LAST_SYNC_WHATSAPP_SETTING : LAST_SYNC_EMAIL_OUT_SETTING,
+      at,
+    );
+    return;
+  }
   if (source !== "teams") setSetting(AUTO_SYNC_EMAIL_SETTING, at);
   if (source !== "email") setSetting(AUTO_SYNC_TEAMS_SETTING, at);
 }
 
-export type IntakeSource = "email" | "teams" | "ambos";
+/** Leitura pedida na tela: as caixas de entrada de e-mail e Teams, a caixa de saída e o WhatsApp. */
+export type IntakeSource = "email" | "email-out" | "teams" | "whatsapp" | "ambos";
+
+/** Origem guardada em cada entrada. */
+export type IntakeKind = "email" | "email-out" | "teams" | "whatsapp";
 
 export interface IntakeSyncResult {
   ok: boolean;
@@ -67,7 +83,7 @@ interface IntakeSender {
 }
 
 interface IncomingItem {
-  source: "email" | "teams";
+  source: IntakeKind;
   externalId: string;
   senderEmail: string;
   subject: string;
@@ -75,8 +91,11 @@ interface IncomingItem {
   receivedAt: string;
 }
 
-function sourceLabel(source: "email" | "teams"): string {
-  return source === "teams" ? "Teams" : "e-mail";
+function sourceLabel(source: IntakeKind): string {
+  if (source === "teams") return "Teams";
+  if (source === "whatsapp") return "WhatsApp";
+  if (source === "email-out") return "e-mail enviado";
+  return "e-mail";
 }
 
 /** Desde quando olhar: a última verificação (menos 1 h) ou as últimas 48 h. */
@@ -123,7 +142,7 @@ function isKnown(userId: number, source: string, externalId: string): boolean {
 
 function rememberItem(input: {
   userId: number;
-  source: "email" | "teams";
+  source: IntakeKind;
   externalId: string;
   senderEmail: string;
   subject: string;
@@ -190,7 +209,8 @@ export async function syncMicrosoftIntake(input: {
   const since = sinceIso(account?.last_sync_at ?? null);
 
   const items: IncomingItem[] = [];
-  if (source !== "teams") {
+  // A caixa de saída e o WhatsApp têm leitura própria, pedida na tela de cada um.
+  if (source === "email" || source === "ambos") {
     for (const email of await listMicrosoftEmails(token, since, limit)) {
       items.push({
         source: "email",
@@ -202,7 +222,7 @@ export async function syncMicrosoftIntake(input: {
       });
     }
   }
-  if (source !== "email") {
+  if (source === "teams" || source === "ambos") {
     for (const chat of await listMicrosoftChats(token, since, limit, account?.account_id ?? "")) {
       items.push({
         source: "teams",
@@ -211,6 +231,18 @@ export async function syncMicrosoftIntake(input: {
         subject: chat.senderName,
         body: chat.body,
         receivedAt: chat.sentAt,
+      });
+    }
+  }
+  if (source === "email-out") {
+    for (const email of await listMicrosoftSentEmails(token, since, limit)) {
+      items.push({
+        source: "email-out",
+        externalId: email.id,
+        senderEmail: email.recipients,
+        subject: email.subject,
+        body: email.body,
+        receivedAt: email.sentAt,
       });
     }
   }
@@ -236,6 +268,51 @@ export async function syncMicrosoftIntake(input: {
     .run(startedAt, userId);
   markSync(source, startedAt);
 
+  return { ok: true, created, error: "" };
+}
+
+/**
+ * Lê as mensagens recebidas pelo WhatsApp guardadas pelo webhook e registra cada
+ * uma na caixa de entrada do módulo. Nenhum chamado é aberto aqui: ele nasce no
+ * clique em “Gerar chamado”, como nas caixas de entrada de e-mail e Teams.
+ */
+export async function syncWhatsappIntake(input: {
+  userId: number;
+  limit?: number;
+}): Promise<IntakeSyncResult> {
+  const limit = Math.min(20, Math.max(1, input.limit ?? 5));
+  const rows = getDb()
+    .prepare(
+      `SELECT id, phone, name, body, received_at
+         FROM whatsapp_messages
+        WHERE COALESCE(direction, 'in') = 'in'
+        ORDER BY id DESC
+        LIMIT ?`,
+    )
+    .all(limit) as Array<{
+    id: number;
+    phone: string;
+    name: string;
+    body: string;
+    received_at: string;
+  }>;
+
+  let created = 0;
+  for (const row of rows) {
+    const externalId = `wa:${row.id}`;
+    if (isKnown(input.userId, "whatsapp", externalId)) continue;
+    rememberItem({
+      userId: input.userId,
+      source: "whatsapp",
+      externalId,
+      senderEmail: row.phone,
+      subject: row.name || row.phone,
+      receivedAt: row.received_at,
+    });
+    created += 1;
+  }
+
+  markSync("whatsapp", new Date().toISOString());
   return { ok: true, created, error: "" };
 }
 
@@ -307,6 +384,46 @@ export interface IntakePrepareResult {
   failure: IntakeFailure | null;
 }
 
+/**
+ * Quem escreveu a mensagem, no cadastro: o remetente do e-mail ou do chat, o dono da
+ * conta nos e-mails enviados (ele é quem escreveu) e ninguém no WhatsApp, que chega
+ * só com o número do contato.
+ */
+function requesterOf(row: { source: IntakeKind; sender_email: string }, userId = 0): IntakeSender | undefined {
+  if (row.source === "whatsapp") return undefined;
+  if (row.source === "email-out") {
+    const owner = userId ? accountOwner(userId) : undefined;
+    return findSender(owner?.email ?? "");
+  }
+  return findSender(row.sender_email);
+}
+
+/** Conta Microsoft dona dos e-mails enviados que este usuário lê. */
+function accountOwner(userId: number): { email: string; name: string } | undefined {
+  return getDb()
+    .prepare(
+      "SELECT account_email AS email, account_name AS name FROM microsoft_accounts WHERE user_id = ?",
+    )
+    .get(userId) as { email: string; name: string } | undefined;
+}
+
+/** Texto da mensagem do WhatsApp guardada pelo webhook (`wa:<id>`). */
+function whatsappMessageText(externalId: string): string {
+  const id = Number(externalId.replace(/^wa:/, ""));
+  if (!Number.isFinite(id) || id <= 0) return "";
+  const row = getDb()
+    .prepare("SELECT phone, name, body FROM whatsapp_messages WHERE id = ?")
+    .get(id) as { phone: string; name: string; body: string } | undefined;
+  if (!row) return "";
+  return [
+    row.name ? `Contato: ${row.name}` : "",
+    row.phone ? `Número: ${row.phone}` : "",
+    row.body,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** Análise guardada na entrada para abrir o modal do chamado sem outra consulta. */
 interface StoredAnalysis {
   intake: TicketIntake;
@@ -316,7 +433,7 @@ interface StoredAnalysis {
 
 interface IntakeRow {
   id: number;
-  source: "email" | "teams";
+  source: IntakeKind;
   external_id: string;
   sender_email: string;
   subject: string;
@@ -370,8 +487,10 @@ export async function prepareIntakeTicket(input: {
     };
   }
 
-  const token = await microsoftAccessToken(input.userId);
-  if (!token) {
+  // O WhatsApp não usa a conta Microsoft: o texto vem da mensagem guardada pelo webhook.
+  const token =
+    row.source === "whatsapp" ? null : await microsoftAccessToken(input.userId);
+  if (row.source !== "whatsapp" && !token) {
     return {
       ok: false,
       ticketId: null,
@@ -380,20 +499,26 @@ export async function prepareIntakeTicket(input: {
     };
   }
 
-  // Histórico completo da conversa: todos os e-mails ou todas as mensagens do chat.
+  // Histórico completo da conversa: todos os e-mails, o chat ou a mensagem do WhatsApp.
   const history =
-    row.source === "teams"
-      ? await microsoftChatThreadText(token, row.external_id)
-      : await microsoftEmailThreadText(token, row.external_id);
+    row.source === "whatsapp"
+      ? whatsappMessageText(row.external_id)
+      : row.source === "teams"
+        ? await microsoftChatThreadText(token ?? "", row.external_id)
+        : await microsoftEmailThreadText(token ?? "", row.external_id);
   const text = (history || row.subject).trim().slice(0, 20_000);
 
-  const sender = findSender(row.sender_email);
+  const sender = requesterOf(row, input.userId);
   const intake = await classifyTicketText(text, {
     equipment: sender ? listEquipmentByUser(sender.id) : undefined,
     requesterName: sender?.name,
     instructions:
-      row.source === "teams" ? teamsIntakeInstructions() : microsoftIntakeInstructions(),
-    task: row.source === "teams" ? "teams" : "email",
+      row.source === "teams"
+        ? teamsIntakeInstructions()
+        : row.source === "whatsapp"
+          ? whatsappIntakeInstructions()
+          : microsoftIntakeInstructions(),
+    task: row.source === "teams" ? "teams" : row.source === "whatsapp" ? "whatsapp" : "email",
   });
 
   const stored: StoredAnalysis = {
@@ -411,7 +536,7 @@ export async function prepareIntakeTicket(input: {
 /** Tudo o que o modal do chamado precisa para abrir preenchido pela IA. */
 export interface IntakePrefill {
   itemId: number;
-  source: "email" | "teams";
+  source: IntakeKind;
   senderEmail: string;
   senderName: string;
   subject: string;
@@ -442,7 +567,7 @@ export function readIntakePrefill(userId: number, itemId: number): IntakePrefill
   }
   if (!stored?.intake || typeof stored.text !== "string") return undefined;
 
-  const sender = findSender(row.sender_email);
+  const sender = requesterOf(row, userId);
   return {
     itemId: row.id,
     source: row.source,
@@ -464,7 +589,11 @@ export function readIntakePrefill(userId: number, itemId: number): IntakePrefill
     note:
       row.source === "teams"
         ? `Recebido pelo Teams de ${row.sender_email || row.subject || "participante sem e-mail"}`
-        : `Recebido por e-mail de ${row.sender_email || "remetente sem e-mail"}`,
+        : row.source === "whatsapp"
+          ? `Recebido pelo WhatsApp de ${row.sender_email || "número sem identificação"}`
+          : row.source === "email-out"
+            ? `E-mail enviado por ${accountOwner(userId)?.email || "conta vinculada"} para ${row.sender_email || "destinatário sem e-mail"}`
+            : `Recebido por e-mail de ${row.sender_email || "remetente sem e-mail"}`,
   };
 }
 
@@ -488,7 +617,12 @@ export function createIntakeTicketDraft(userId: number, itemId: number): number 
     subject: prefill.subject,
     description: prefill.description,
     priority: intake.prioritySlug,
-    channel: prefill.source === "teams" ? "teams" : "email",
+    channel:
+      prefill.source === "teams"
+        ? "teams"
+        : prefill.source === "whatsapp"
+          ? whatsappChannelSlug()
+          : "email",
     requesterId: requester?.id ?? userId,
     requesterName: requester?.name ?? "",
     teamId: intake.teamId,
@@ -532,13 +666,24 @@ export function createIntakeTicketDraft(userId: number, itemId: number): number 
     attachments: [],
   });
 }
+/** Canal do chamado aberto pelo WhatsApp: o canal de WhatsApp do cadastro. */
+function whatsappChannelSlug(): string {
+  const channels = listChannels();
+  return (
+    channels.find((channel) => channel.slug === "whatsapp")?.slug ??
+    channels.find((channel) => /whats/i.test(channel.name))?.slug ??
+    channels[0]?.slug ??
+    "portal"
+  );
+}
+
 /** Marca das entradas apagadas de vez: ficam fora das listas, mas seguem conhecidas. */
 const PURGED_MARK = "apagado";
 
 /** Uma entrada dispensada: saiu da caixa de entrada sem gerar chamado. */
 export interface DismissedIntakeItem {
   id: number;
-  source: "email" | "teams";
+  source: IntakeKind;
   sender_email: string;
   subject: string;
   received_at: string | null;
@@ -599,7 +744,7 @@ export function purgeDismissedIntakeItem(input: { userId: number; itemId: number
 /** Entradas dispensadas de um canal, da mais recente para a mais antiga. */
 export function listDismissedIntakeItems(
   userId: number,
-  source: "email" | "teams" = "email",
+  source: IntakeKind = "email",
 ): DismissedIntakeItem[] {
   return getDb()
     .prepare(

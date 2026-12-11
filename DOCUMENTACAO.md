@@ -1168,6 +1168,14 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 164 — Caixa de saída de e-mails e módulo WhatsApp
+
+- **Caixa de saída**, logo abaixo de **Caixa de entrada** na cascata E-mail (`/admin/email/saida`): a IA lê os e-mails da pasta de enviados da conta Microsoft vinculada (`listMicrosoftSentEmails`, Graph `/me/mailFolders/sentitems/messages`) e a tela repete a caixa de entrada — busca, filtro de situação, colunas, leitura da mensagem em modal e **Gerar chamado**. Quem escreveu a mensagem é o dono da conta vinculada, e o chamado nasce com o canal E-mail. A verificação tem botão próprio e só roda quando pedida; a coluna da lista mostra **Para:** com os destinatários.
+- **Módulo WhatsApp** no menu, abaixo de Teams, com a cascata **WhatsApp → Caixa de entrada** (`/admin/whatsapp/entrada`). O botão **Verificar** lê as mensagens recebidas guardadas pelo webhook em `whatsapp_messages` (`syncWhatsappIntake`) e registra cada uma em `microsoft_intake_items` com a origem `whatsapp`, sem abrir chamado. A tela mostra chamados abertos, aguardando chamado e mensagens recebidas, com busca, filtro, leitura em modal e **Gerar chamado**; o chamado usa o canal de WhatsApp do cadastro.
+- **Prompt próprio do WhatsApp** em Administração → Configurações → WhatsApp (`whatsapp_intake_instructions`), com o texto de fábrica em `DEFAULT_WHATSAPP_INTAKE_INSTRUCTIONS` e a ação `saveWhatsappIntakeInstructionsAction`. A análise das mensagens do WhatsApp tem provedor de I.A. próprio (`ai_provider_whatsapp`, tarefa `whatsapp`).
+- **Schema v54**: `microsoft_intake_items.source` passou a aceitar `email-out` e `whatsapp`; a tabela foi reconstruída com os mesmos dados em `upgradeToV54` porque o SQLite não altera um `CHECK` existente.
+- A caixa de saída e o WhatsApp ficam fora da verificação automática: a leitura acontece no clique em **Verificar** de cada tela.
+
 ### Rodada 163 — Integração do WhatsApp: 403 da Meta, credenciais e envio
 
 - **Causa do 403 na verificação**: o token digitado no painel da Meta não era o mesmo token salvo no site (a tela gera um valor aleatório na primeira abertura, e o valor antigo continuava no banco). O `GET` de `/api/whatsapp/webhook` passou a comparar o token recebido com o valor salvo **e** com `WHATSAPP_VERIFY_TOKEN` do ambiente, sem espaços nas pontas: quem usa a variável da Vercel não fica preso ao valor aleatório do banco (`whatsappVerifyTokenMatches`).

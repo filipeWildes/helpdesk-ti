@@ -10,7 +10,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { logActivity } from "../activity";
 import { requireAdmin } from "../auth";
-import { WHATSAPP_SETTINGS_PATH } from "../routes";
+import { WHATSAPP_INBOX_PATH, WHATSAPP_SETTINGS_PATH } from "../routes";
+import { setWhatsappIntakeInstructions } from "../settings";
 import {
   saveWhatsappCredentials,
   sendWhatsappText,
@@ -75,6 +76,29 @@ export async function saveWhatsappCredentialsAction(formData: FormData): Promise
 
   revalidatePath(WHATSAPP_SETTINGS_PATH);
   redirect(`${WHATSAPP_SETTINGS_PATH}?ok=credenciais`);
+}
+
+/** Salva o prompt usado pela IA ao analisar as mensagens do WhatsApp. */
+export async function saveWhatsappIntakeInstructionsAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const instructions = String(formData.get("instructions") ?? "").trim();
+  if (instructions.length < 20) {
+    redirect(`${WHATSAPP_SETTINGS_PATH}?erro=instrucoes`);
+  }
+
+  setWhatsappIntakeInstructions(instructions);
+  logActivity({
+    kind: "sistema",
+    action: "Configuração",
+    summary: "Prompt da análise do WhatsApp atualizado",
+    detail: `O texto que orienta a IA ao ler as mensagens do WhatsApp foi atualizado por ${admin.name} (${instructions.length} caracteres).`,
+    actorId: admin.id,
+    actorName: admin.name,
+  });
+
+  revalidatePath(WHATSAPP_SETTINGS_PATH);
+  revalidatePath(WHATSAPP_INBOX_PATH);
+  redirect(`${WHATSAPP_SETTINGS_PATH}?ok=instrucoes`);
 }
 
 /** Envia uma mensagem de texto pela Cloud API e volta com o resultado na tela. */

@@ -586,6 +586,58 @@ export async function listMicrosoftEmails(
   });
 }
 
+export interface MicrosoftSentEmailItem {
+  id: string;
+  subject: string;
+  body: string;
+  /** Destinatários do e-mail, separados por vírgula. */
+  recipients: string;
+  sentAt: string;
+}
+
+/** E-mails enviados pela conta a partir de `sinceIso` (pasta de enviados). */
+export async function listMicrosoftSentEmails(
+  token: string,
+  sinceIso: string,
+  limit = 10,
+): Promise<MicrosoftSentEmailItem[]> {
+  const params = new URLSearchParams({
+    $top: String(Math.min(25, Math.max(1, limit))),
+    $orderby: "sentDateTime desc",
+    $select: "id,subject,body,toRecipients,sentDateTime",
+    $filter: `sentDateTime ge ${odataDate(sinceIso)}`,
+  });
+
+  const result = await graphJson<{
+    value?: Array<{
+      id?: string;
+      subject?: string;
+      body?: { content?: string };
+      toRecipients?: Array<{ emailAddress?: { address?: string; name?: string } }>;
+      sentDateTime?: string;
+    }>;
+  }>(`${GRAPH_URL}/me/mailFolders/sentitems/messages?${params.toString()}`, token);
+
+  if (!result.data) return [];
+  return (result.data.value ?? []).flatMap((item) => {
+    const id = item.id ?? "";
+    if (!id) return [];
+    const recipients = (item.toRecipients ?? [])
+      .map((recipient) => recipient.emailAddress?.address ?? "")
+      .filter(Boolean)
+      .join(", ");
+    return [
+      {
+        id,
+        subject: (item.subject ?? "").trim(),
+        body: plainTextFromHtml(item.body?.content ?? ""),
+        recipients,
+        sentAt: item.sentDateTime ?? "",
+      },
+    ];
+  });
+}
+
 export interface MicrosoftChatItem {
   id: string;
   chatId: string;

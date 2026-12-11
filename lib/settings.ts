@@ -20,7 +20,7 @@ export const AI_API_KEYS_SETTING = "ai_api_keys";
 export const AI_ACTIVE_KEY_SETTING = "ai_api_key_id";
 
 /** Tarefas analisadas por IA; cada uma escolhe o próprio provedor. */
-export type AiTask = "chamados" | "email" | "teams";
+export type AiTask = "chamados" | "email" | "teams" | "whatsapp";
 
 export const AI_TASKS: Array<{ value: AiTask; label: string; note: string }> = [
   {
@@ -38,6 +38,11 @@ export const AI_TASKS: Array<{ value: AiTask; label: string; note: string }> = [
     label: "Chats do Teams",
     note: "Leitura dos chats 1:1 do Teams.",
   },
+  {
+    value: "whatsapp",
+    label: "WhatsApp",
+    note: "Leitura das mensagens recebidas pelo WhatsApp.",
+  },
 ];
 
 /**
@@ -48,6 +53,7 @@ export const AI_PROVIDER_TASK_SETTINGS: Record<AiTask, string> = {
   chamados: "ai_provider",
   email: "ai_provider_email",
   teams: "ai_provider_teams",
+  whatsapp: "ai_provider_whatsapp",
 };
 
 /** Provedor de IA dos chamados (a mesma escolha de sempre). */
@@ -244,6 +250,7 @@ export const AI_PROVIDER_TIMEOUT_TASK_SETTINGS: Record<AiTask, string> = {
   chamados: "ai_provider_timeouts",
   email: "ai_provider_timeouts_email",
   teams: "ai_provider_timeouts_teams",
+  whatsapp: "ai_provider_timeouts_whatsapp",
 };
 
 /** Espera padrão de cada I.A. antes de passar para a próxima: 30 segundos. */
@@ -329,6 +336,28 @@ export function teamsIntakeInstructions(): string {
 
 export function setTeamsIntakeInstructions(value: string): void {
   setSetting(TEAMS_INTAKE_INSTRUCTIONS_SETTING, value.trim());
+}
+
+/** Texto de fábrica das instruções de análise das mensagens do WhatsApp. */
+export const DEFAULT_WHATSAPP_INTAKE_INSTRUCTIONS = [
+  "Leia a mensagem recebida pelo WhatsApp inteira antes de classificar; o texto pode ser curto e informal.",
+  "Abra um chamado quando a pessoa relatar um problema, pedir ajuda com equipamento, sistema, acesso, impressão ou insumo, ou pedir uma ação de TI.",
+  "Use o nome e o número do contato como dados de origem; não invente patrimônio, setor, filial ou prazo que não estejam escritos.",
+  "Quando a mensagem citar equipamento, patrimônio, filial ou prazo, registre exatamente como foi escrito.",
+  "Ignore mensagens de saudação, agradecimento, figurinha, corrente, propaganda e conversa pessoal sem relação com o trabalho.",
+  "Se a mensagem não for um pedido de suporte, responda com create igual a false.",
+].join("\n");
+
+/** Prompt próprio da análise das mensagens do WhatsApp. */
+export const WHATSAPP_INTAKE_INSTRUCTIONS_SETTING = "whatsapp_intake_instructions";
+
+export function whatsappIntakeInstructions(): string {
+  const stored = getSetting(WHATSAPP_INTAKE_INSTRUCTIONS_SETTING);
+  return stored && stored.trim() ? stored : DEFAULT_WHATSAPP_INTAKE_INSTRUCTIONS;
+}
+
+export function setWhatsappIntakeInstructions(value: string): void {
+  setSetting(WHATSAPP_INTAKE_INSTRUCTIONS_SETTING, value.trim());
 }
 
 /** A análise automática das entradas fica ligada enquanto o administrador não desligar. */

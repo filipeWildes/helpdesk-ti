@@ -9,7 +9,7 @@ import { IntakeMessageModal } from "./intake-message-modal";
 /** Uma mensagem lida pela IA, com o chamado aberto (quando houve) e o motivo. */
 export interface IntakeEntryRow {
   id: number;
-  source: "email" | "teams";
+  source: "email" | "email-out" | "teams" | "whatsapp";
   sender_email: string;
   subject: string;
   created_at: string;
@@ -120,16 +120,31 @@ export function IntakeEntriesTable({
                 </td>
                 <td data-column="origem" className="whitespace-nowrap px-3 py-2">
                   <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                    {item.source === "teams" ? "Teams" : "E-mail"}
+                    {item.source === "teams"
+                      ? "Teams"
+                      : item.source === "whatsapp"
+                        ? "WhatsApp"
+                        : item.source === "email-out"
+                          ? "Caixa de saída"
+                          : "E-mail"}
                   </span>
                 </td>
                 <td data-column="mensagem" className="max-w-[26rem] px-5 py-2">
-                  {item.source === "email" && body ? (
+                  {body ? (
                     <IntakeMessageModal
                       subject={item.subject}
                       sender={sender}
                       receivedAt={item.received_at ?? ""}
                       body={body}
+                      label={
+                        item.source === "whatsapp"
+                          ? "do WhatsApp"
+                          : item.source === "email-out"
+                            ? "do e-mail enviado"
+                            : item.source === "teams"
+                              ? "do chat"
+                              : "do e-mail"
+                      }
                     />
                   ) : (
                     <p className="truncate font-medium text-slate-800">
@@ -137,7 +152,9 @@ export function IntakeEntriesTable({
                     </p>
                   )}
                   <p className="truncate text-xs text-slate-500">
-                    {sender || "remetente sem e-mail no cadastro"}
+                    {item.source === "email-out"
+                      ? `Para: ${sender || "destinatário sem e-mail"}`
+                      : sender || "remetente sem e-mail no cadastro"}
                   </p>
                   {item.skipped_reason ? (
                     <p className="mt-1 text-xs text-amber-700">{item.skipped_reason}</p>

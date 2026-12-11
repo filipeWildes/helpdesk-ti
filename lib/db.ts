@@ -13,7 +13,7 @@ const DB_FILE = path.join(DATA_DIR, "helpdesk.db");
  * passo condicionado à versão (`if (version < 3) ...`) e incrementar esta constante.
  * O controle fica no `PRAGMA user_version`, gravado dentro da mesma transação da migração.
  */
-const SCHEMA_VERSION = 53;
+const SCHEMA_VERSION = 54;
 
 type GlobalWithDb = typeof globalThis & { __helpdeskDb?: DatabaseSync };
 const globalRef = globalThis as GlobalWithDb;
@@ -215,6 +215,7 @@ function migrate(db: DatabaseSync) {
     if (version < 51) upgradeToV51(db);
     if (version < 52) upgradeToV52(db);
     if (version < 53) upgradeToV53(db);
+    if (version < 54) upgradeToV54(db);
     markSchemaVersion(db, SCHEMA_VERSION);
     db.exec("COMMIT");
   } catch (error) {
@@ -2112,6 +2113,60 @@ function upgradeToV47(db: DatabaseSync) {
 function upgradeToV53(db: DatabaseSync) {
   if (tableExists(db, "whatsapp_messages") && !columnExists(db, "whatsapp_messages", "direction")) {
     db.exec("ALTER TABLE whatsapp_messages ADD COLUMN direction TEXT NOT NULL DEFAULT 'in'");
+  }
+}
+
+/**
+ * v54 — caixa de saída dos e-mails e entrada pelo WhatsApp.
+ *
+ * `microsoft_intake_items.source` passou a aceitar `email-out` (e-mails enviados
+ * pela conta, lidos da pasta de enviados) e `whatsapp` (mensagens recebidas pelo
+ * webhook). O SQLite não altera um CHECK existente, então a tabela é reconstruída
+ * com os mesmos dados.
+ */
+function upgradeToV54(db: DatabaseSync) {
+  if (tableExists(db, "microsoft_intake_items")) {
+    const hasAnalysis = columnExists(db, "microsoft_intake_items", "analysis");
+    const hasDismissed = columnExists(db, "microsoft_intake_items", "dismissed_at");
+    rebuild(
+      db,
+      "microsoft_intake_items",
+      [
+        ["id", "id"],
+        ["user_id", "user_id"],
+        ["source", "source"],
+        ["external_id", "external_id"],
+        ["sender_email", "sender_email"],
+        ["subject", "subject"],
+        ["received_at", "received_at"],
+        ["ticket_id", "ticket_id"],
+        ["skipped_reason", "skipped_reason"],
+        ["analysis", hasAnalysis ? "analysis" : "''"],
+        ["dismissed_at", hasDismissed ? "dismissed_at" : "''"],
+        ["created_at", "created_at"],
+      ],
+      (name) => `CREATE TABLE ${name} (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+        source TEXT NOT NULL CHECK (source IN ('email', 'email-out', 'teams', 'whatsapp')),
+        external_id TEXT NOT NULL CHECK (length(trim(external_id)) > 0),
+        sender_email TEXT NOT NULL DEFAULT '',
+        subject TEXT NOT NULL DEFAULT '',
+        received_at TEXT,
+        ticket_id INTEGER REFERENCES tickets(id) ON DELETE SET NULL ON UPDATE CASCADE,
+        skipped_reason TEXT NOT NULL DEFAULT '',
+        analysis TEXT NOT NULL DEFAULT '',
+        created_at ${createdAt},
+        dismissed_at TEXT NOT NULL DEFAULT '',
+        UNIQUE (user_id, source, external_id)
+      )`,
+    );
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_microsoft_intake_ticket
+        ON microsoft_intake_items(ticket_id);
+      CREATE INDEX IF NOT EXISTS idx_microsoft_intake_user
+        ON microsoft_intake_items(user_id, created_at DESC);
+    `);
   }
 }
 

@@ -14,11 +14,14 @@ export function IntakeMessageModal({
   sender,
   receivedAt,
   body,
+  label = "do e-mail",
 }: {
   subject: string;
   sender: string;
   receivedAt: string;
   body: string;
+  /** Nome da origem no botão e no título da janela (e-mail, chat, WhatsApp). */
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   useBodyScrollLock(open);
@@ -29,7 +32,7 @@ export function IntakeMessageModal({
         type="button"
         onClick={() => setOpen(true)}
         className="block max-w-full truncate text-left font-medium text-slate-800 transition hover:text-indigo-700 hover:underline"
-        title={`Ler o e-mail: ${subject || "(sem assunto)"}`}
+        title={`Ler ${label}: ${subject || "(sem assunto)"}`}
       >
         {subject || "(sem assunto)"}
       </button>
@@ -43,7 +46,7 @@ export function IntakeMessageModal({
               <div
                 role="dialog"
                 aria-modal="true"
-                aria-label="Leitura do e-mail"
+                aria-label={`Leitura ${label}`}
                 className="modal-panel my-auto flex max-h-[calc(100dvh-4rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
               >
                 <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
@@ -52,7 +55,7 @@ export function IntakeMessageModal({
                       {subject || "(sem assunto)"}
                     </h2>
                     <p className="mt-1 text-sm text-slate-500">
-                      De: {sender || "remetente sem e-mail no cadastro"}
+                      {sender || "remetente sem e-mail no cadastro"}
                       {receivedAt ? ` · ${receivedAt}` : ""}
                     </p>
                   </div>
@@ -68,7 +71,7 @@ export function IntakeMessageModal({
                 </div>
 
                 <div className="modal-scroll min-h-0 flex-1 whitespace-pre-wrap px-6 py-5 text-sm leading-relaxed text-slate-700">
-                  {body || "O conteúdo deste e-mail não foi guardado na análise."}
+                  {body || "O conteúdo desta mensagem não foi guardado na análise."}
                 </div>
 
                 <div className="flex justify-end border-t border-slate-200 px-6 py-4">

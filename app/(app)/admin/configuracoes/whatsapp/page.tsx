@@ -1,10 +1,13 @@
 import { headers } from "next/headers";
 import {
   saveWhatsappCredentialsAction,
+  saveWhatsappIntakeInstructionsAction,
   saveWhatsappVerifyTokenAction,
   sendWhatsappMessageAction,
 } from "@/lib/actions";
 import { requireAdmin } from "@/lib/auth";
+import { WHATSAPP_INBOX_PATH } from "@/lib/routes";
+import { whatsappIntakeInstructions } from "@/lib/settings";
 import { formatDateTime } from "@/lib/types";
 import {
   WHATSAPP_WEBHOOK_PATH,
@@ -54,6 +57,7 @@ export default async function WhatsappSettingsPage({
   const ready = Boolean(credentials.phoneNumberId && credentials.accessToken);
   const messages = listWhatsappMessages(20);
   const total = whatsappMessageCount();
+  const instructions = whatsappIntakeInstructions();
 
   // Origem pública da tela: atrás de proxy/túnel, o host interno não serve.
   const store = await headers();
@@ -68,6 +72,7 @@ export default async function WhatsappSettingsPage({
   )}&hub.challenge=12345`;
 
   const errorText: Record<string, string> = {
+    instrucoes: "O prompt precisa ter pelo menos 20 caracteres; nada foi alterado.",
     token: "O token precisa ter de 6 a 120 caracteres; nada foi alterado.",
     numero_id: "O ID do número deve ter só dígitos; nada foi alterado.",
     token_acesso: "O token de acesso tem menos de 20 caracteres; nada foi alterado.",
@@ -93,6 +98,12 @@ export default async function WhatsappSettingsPage({
 
       {ok === "enviada" ? (
         <div className="alert-inline alert-inline-success">Mensagem enviada pela Cloud API.</div>
+      ) : null}
+
+      {ok === "instrucoes" ? (
+        <div className="alert-inline alert-inline-success">
+          Prompt da análise das mensagens salvo.
+        </div>
       ) : null}
 
       {erro ? (
@@ -296,6 +307,51 @@ export default async function WhatsappSettingsPage({
           <code>WHATSAPP_ACCESS_TOKEN</code> e <code>WHATSAPP_APP_SECRET</code> também são aceitas
           no lugar dos campos.
         </div>
+      </Card>
+
+      <Card className="mt-3 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-slate-900">Prompt da análise das mensagens</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Vale para a caixa de entrada do módulo WhatsApp: o que conta como pedido, o que
+              ignorar e como preencher o chamado. A mensagem analisada é tratada como dado.
+            </p>
+          </div>
+          <a href={WHATSAPP_INBOX_PATH} className={buttonSecondary}>
+            <Icon name="seta" className="h-4 w-4" />
+            Abrir caixa de entrada
+          </a>
+        </div>
+
+        <form action={saveWhatsappIntakeInstructionsAction} className="mt-4 space-y-3">
+          <div>
+            <label className={labelClass} htmlFor="whatsapp-intake-instructions">
+              Instruções da IA ao ler as mensagens do WhatsApp
+            </label>
+            <textarea
+              id="whatsapp-intake-instructions"
+              name="instructions"
+              rows={8}
+              required
+              minLength={20}
+              maxLength={4000}
+              defaultValue={instructions}
+              className={`${inputClass} font-mono text-xs leading-relaxed`}
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Cada linha é uma regra. Peça para a IA responder{" "}
+              <code className="font-mono">create</code> igual a falso quando a mensagem não for um
+              pedido de suporte.
+            </p>
+          </div>
+          <div className="flex justify-end border-t border-slate-100 pt-4">
+            <button type="submit" className={buttonPrimary}>
+              <Icon name="check" className="h-4 w-4" />
+              Salvar prompt
+            </button>
+          </div>
+        </form>
       </Card>
 
       <Card className="mt-3 p-4">
