@@ -38,6 +38,9 @@ export const TEAMS_SETTINGS_PATH = "/admin/teams/configuracoes";
 /** Configurações de I.A., onde ficam as credenciais do Microsoft Graph. */
 export const AI_SETTINGS_PATH = "/admin/configuracoes/ia";
 
+/** Configurações do WhatsApp: endereço de retorno de chamada e mensagens recebidas. */
+export const WHATSAPP_SETTINGS_PATH = "/admin/configuracoes/whatsapp";
+
 export const EQUIPMENT_PATH = "/admin/equipamentos";
 export const PRINTERS_PATH = "/admin/equipamentos/impressoras";
 /** Movimentações de insumos vinculadas aos equipamentos. */

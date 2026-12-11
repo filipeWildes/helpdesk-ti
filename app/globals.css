@@ -522,8 +522,8 @@ table[data-col-resizing="1"] thead th {
 }
 
 /*
- * Contorno do quadro de avisos pela quantidade de avisos: verde fixo sem avisos,
- * amarelo piscando com 1 ou 2 e vermelho piscando com 3 ou mais.
+ * Contorno do quadro de avisos: verde fixo sem avisos e vermelho piscando com
+ * 1 aviso ou mais (a urgência do quadro é sempre sinalizada em vermelho).
  */
 .notice-board {
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -535,23 +535,11 @@ table[data-col-resizing="1"] thead th {
 }
 
 .notice-board-attention {
-  animation: notice-blink-attention 1.6s ease-in-out infinite;
+  animation: notice-blink-urgent 1s ease-in-out infinite;
 }
 
 .notice-board-urgent {
   animation: notice-blink-urgent 1s ease-in-out infinite;
-}
-
-@keyframes notice-blink-attention {
-  0%,
-  100% {
-    border-color: #f59e0b;
-    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.5);
-  }
-  50% {
-    border-color: #fcd34d;
-    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.12);
-  }
 }
 
 @keyframes notice-blink-urgent {
@@ -567,9 +555,9 @@ table[data-col-resizing="1"] thead th {
 }
 
 /*
- * O piscar do contorno (amarelo com 1–2 avisos e vermelho com 3 ou mais) vale
- * também para quem reduz movimento na tela: a animação só alterna a cor da borda
- * e o brilho, sem deslocar conteúdo, e é justamente o que sinaliza a urgência do
+ * O piscar do contorno (sempre vermelho com 1 aviso ou mais) vale também para
+ * quem reduz movimento na tela: a animação só alterna a cor da borda e o
+ * brilho, sem deslocar conteúdo, e é justamente o que sinaliza a urgência do
  * quadro. Diferente dos quadros do painel, aqui não há `animation: none`.
  */
 

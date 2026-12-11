@@ -13,7 +13,7 @@ const DB_FILE = path.join(DATA_DIR, "helpdesk.db");
  * passo condicionado à versão (`if (version < 3) ...`) e incrementar esta constante.
  * O controle fica no `PRAGMA user_version`, gravado dentro da mesma transação da migração.
  */
-const SCHEMA_VERSION = 51;
+const SCHEMA_VERSION = 52;
 
 type GlobalWithDb = typeof globalThis & { __helpdeskDb?: DatabaseSync };
 const globalRef = globalThis as GlobalWithDb;
@@ -213,6 +213,7 @@ function migrate(db: DatabaseSync) {
     if (version < 49) upgradeToV49(db);
     if (version < 50) upgradeToV50(db);
     if (version < 51) upgradeToV51(db);
+    if (version < 52) upgradeToV52(db);
     markSchemaVersion(db, SCHEMA_VERSION);
     db.exec("COMMIT");
   } catch (error) {
@@ -2101,6 +2102,26 @@ function upgradeToV47(db: DatabaseSync) {
  * v51 — lixeira dos rascunhos: o rascunho excluído da lista do usuário recebe
  * `ticket_drafts.deleted_at` e passa para a aba Rascunhos Excluídos da Lixeira.
  */
+/**
+ * v52 — mensagens do WhatsApp entregues pelo webhook (`/api/whatsapp/webhook`).
+ *
+ * O token de verificação da Meta continua em `app_settings`
+ * (`whatsapp_verify_token`); aqui fica só o que chegou, para a tela de
+ * Administração → Configurações → WhatsApp mostrar as últimas mensagens.
+ */
+function upgradeToV52(db: DatabaseSync) {
+  db.exec(
+    `CREATE TABLE IF NOT EXISTS whatsapp_messages (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       received_at TEXT NOT NULL,
+       phone TEXT NOT NULL,
+       name TEXT NOT NULL DEFAULT '',
+       kind TEXT NOT NULL DEFAULT 'text',
+       body TEXT NOT NULL DEFAULT ''
+     )`,
+  );
+}
+
 function upgradeToV51(db: DatabaseSync) {
   if (tableExists(db, "ticket_drafts") && !columnExists(db, "ticket_drafts", "deleted_at")) {
     db.exec("ALTER TABLE ticket_drafts ADD COLUMN deleted_at TEXT");

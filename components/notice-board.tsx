@@ -56,7 +56,7 @@ function NoticeRow({ alert }: { alert: NoticeAlert }) {
  * alertas do sistema (chamados não lidos, equipamentos, insumos e novas
  * mensagens), no lugar das faixas coloridas que apareciam no topo das telas.
  * Os avisos não podem ser dispensados: ficam no quadro enquanto a situação
- * existir, e o contorno amarelo/vermelho pisca conforme a quantidade.
+ * existir, e o contorno vermelho pisca quando há avisos.
  */
 export function NoticeBoard({
   alerts,
@@ -65,8 +65,8 @@ export function NoticeBoard({
   alerts: NoticeAlert[];
   className?: string;
 }) {
-  // O contorno acompanha a quantidade de avisos: verde fixo sem avisos, amarelo
-  // escuro piscando com 1 ou 2 e vermelho piscando com 3 ou mais.
+  // O contorno acompanha a quantidade de avisos: verde fixo sem avisos e
+  // vermelho piscando com 1 aviso ou mais.
   const tone = alerts.length === 0 ? "ok" : alerts.length <= 2 ? "attention" : "urgent";
   return (
     <Card className={`notice-board notice-board-${tone} overflow-hidden p-0 ${className}`}>

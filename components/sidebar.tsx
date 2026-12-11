@@ -97,6 +97,14 @@ const emailSettingsItem: NavItem = {
   isActive: (p) => p.startsWith("/admin/email/configuracoes"),
 };
 
+/** Configurações do WhatsApp: endereço de retorno de chamada (webhook) e mensagens recebidas. */
+const whatsappSettingsItem: NavItem = {
+  href: "/admin/configuracoes/whatsapp",
+  label: "WhatsApp",
+  icon: "email",
+  isActive: (p) => p.startsWith("/admin/configuracoes/whatsapp"),
+};
+
 /** Configurações do Teams: prompt e tempo das análises dos chats, em Administração → Configurações. */
 const teamsSettingsItem: NavItem = {
   href: "/admin/teams/configuracoes",
@@ -324,6 +332,7 @@ export function Sidebar({
     iaSettingsItem.isActive(pathname) ||
     emailSettingsActive ||
     teamsSettingsItem.isActive(pathname) ||
+    whatsappSettingsItem.isActive(pathname) ||
     databaseSettingsItem.isActive(pathname);
   const emailActive = emailItems.some((item) => item.isActive(pathname));
   const teamsActive = teamsItems.some((item) => item.isActive(pathname));
@@ -521,6 +530,7 @@ export function Sidebar({
                       {/* A caixa de entrada do módulo E-mail fica na cascata E-mail. */}
                       <NavLinkItem item={emailSettingsItem} pathname={pathname} />
                       <NavLinkItem item={teamsSettingsItem} pathname={pathname} />
+                      <NavLinkItem item={whatsappSettingsItem} pathname={pathname} />
                       <NavLinkItem item={databaseSettingsItem} pathname={pathname} />
                     </NavCascade>
 

@@ -1168,6 +1168,18 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 162 — Endereço de retorno de chamada (webhook) do WhatsApp
+
+- **Endereço novo**: `GET` e `POST` em `/api/whatsapp/webhook` (`app/api/whatsapp/webhook/route.ts`). O `GET` responde à verificação da Meta: com `hub.mode=subscribe` e o `hub.verify_token` igual ao token salvo, devolve o `hub.challenge` com status 200; token diferente ou ausente devolve 403. O `POST` recebe os eventos da conta WhatsApp Business, guarda cada mensagem (número, nome do perfil, tipo e texto) em `whatsapp_messages` e responde 200 com `EVENT_RECEIVED`; eventos de outro tipo são ignorados com 404.
+- **Token de verificação** em `app_settings` (`whatsapp_verify_token`). Ele é criado na primeira abertura da tela e pode ser trocado; sem valor no banco, vale `WHATSAPP_VERIFY_TOKEN` do ambiente.
+- **Tela nova** em Administração → Configurações → **WhatsApp** (`/admin/configuracoes/whatsapp`, só administrador): mostra a **URL de retorno de chamada** montada com o endereço público da requisição, o campo do **token de verificação** com o botão **Salvar token** e a lista **Mensagens recebidas** (últimas 20, com Nº, Recebida em, Número, Nome, Tipo e Mensagem, no padrão de retângulos das colunas). A ação `saveWhatsappVerifyTokenAction` grava o token, registra no log geral e volta para a tela com `ok=token`; token com menos de 6 ou mais de 120 caracteres volta com `erro=token`.
+- **Schema v52**: tabela `whatsapp_messages` (id, received_at, phone, name, kind, body), criada em `upgradeToV52` em `lib/db.ts`; ela entra no backup pelo mesmo mecanismo das demais tabelas.
+- O endereço é do próprio site: a Meta não fornece a URL. No painel da Meta, em WhatsApp → Configuração da API, a URL e o token desta tela são colados em **URL de retorno de chamada** e **Verificar token**.
+
+### Rodada 161 — Contorno do quadro de avisos sempre vermelho
+
+- **Quadro de avisos** do painel: o contorno piscante passou a ser **vermelho** com qualquer quantidade de avisos (1 ou mais). Antes, 1 ou 2 avisos piscavam em amarelo e só 3 ou mais piscavam em vermelho. Sem avisos, o contorno continua verde fixo. A animação `notice-blink-attention` (amarela) saiu de `app/globals.css` e a classe `.notice-board-attention` usa a animação vermelha `notice-blink-urgent`.
+
 ### Rodada 160 — Situação das configurações de API
 
 - **Coluna Situação** do quadro **Configurações de API** (tela de I.A.): os selos **Em uso** e **Configurada/Incompleta** passaram a usar o retângulo padrão `cellTag`, com largura mínima comum, altura de 28 px, texto centralizado e contorno (`ring`). Antes eram caixas sem contorno e com altura variável.
