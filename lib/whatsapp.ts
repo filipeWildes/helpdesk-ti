@@ -183,41 +183,8 @@ export function verifyWhatsappSignature(rawBody: string, header: string): boolea
   }
 }
 
-/** Rótulo em português de cada tipo de mensagem entregue pela Meta. */
-const KIND_LABELS: Record<string, string> = {
-  text: "Texto",
-  image: "Imagem",
-  audio: "Áudio",
-  video: "Vídeo",
-  document: "Documento",
-  sticker: "Figurinha",
-  location: "Localização",
-  contacts: "Contato",
-  button: "Botão",
-  interactive: "Resposta",
-  reaction: "Reação",
-  system: "Sistema",
-  status: "Status",
-};
-
-export function whatsappKindLabel(kind: string): string {
-  const key = (kind ?? "").trim();
-  if (!key) return "Outro";
-  return KIND_LABELS[key] ?? key;
-}
-
-/** Direção da mensagem na lista: o que o cliente mandou ou o que o site enviou. */
+/** Direção da mensagem: o que o cliente mandou ou o que o site enviou. */
 export type WhatsappDirection = "in" | "out";
-
-export interface WhatsappMessage {
-  id: number;
-  received_at: string;
-  phone: string;
-  name: string;
-  kind: string;
-  body: string;
-  direction: string;
-}
 
 /** Guarda uma mensagem recebida ou enviada; chamado pelo webhook e pelo envio. */
 export function saveWhatsappMessage(input: {
@@ -241,30 +208,6 @@ export function saveWhatsappMessage(input: {
       (input.body ?? "").trim().slice(0, 2000),
       input.direction === "out" ? "out" : "in",
     );
-}
-
-/** Últimas mensagens, da mais nova para a mais antiga. */
-export function listWhatsappMessages(limit = 20): WhatsappMessage[] {
-  return getDb()
-    .prepare(
-      `SELECT id, received_at, phone, name, kind, body, COALESCE(direction, 'in') AS direction
-         FROM whatsapp_messages
-        ORDER BY id DESC
-        LIMIT ?`,
-    )
-    .all(limit) as unknown as WhatsappMessage[];
-}
-
-/** Uma mensagem pelo id; `null` quando ela não existe mais. */
-export function getWhatsappMessage(id: number): WhatsappMessage | null {
-  const row = getDb()
-    .prepare(
-      `SELECT id, received_at, phone, name, kind, body, COALESCE(direction, 'in') AS direction
-         FROM whatsapp_messages
-        WHERE id = ?`,
-    )
-    .get(id) as unknown as WhatsappMessage | undefined;
-  return row ?? null;
 }
 
 /** Total de mensagens guardadas, para o resumo da tela. */

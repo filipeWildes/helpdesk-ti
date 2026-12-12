@@ -1168,9 +1168,58 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 180 — Status do serviço no topo de todas as telas
+
+- Em **Banco de dados** (`/admin/backup`), o quadro **Status do serviço** saiu do meio da página e passou para o topo, logo depois dos avisos e antes do cartão **Conteúdo do banco atual**.
+- As outras quatro telas já abriam com o quadro. Conferi as cinco: em todas, o primeiro cartão da página é o **Status do serviço**.
+
+### Rodada 179 — Um só quadro de status em Configurações de I.A.
+
+- As caixas **Status do serviço** e **Status dos serviços de I.A.** viraram uma só, em `/admin/configuracoes/ia`. A lista tem **Nome**, **Descrição do serviço**, **Status** e **Ações**, com oito linhas: o resumo (Análise por IA, I.A. em uso, Configurações de API, I.As disponíveis) e os quatro provedores.
+- **Ações**: o botão **Ativar**/**Desativar** da análise ficou na linha **Análise por IA**; cada provedor mantém **Testar** e **Ativar**/**Desativar**.
+- `components/service-status.tsx` voltou a aceitar `action` por linha, mas só mostra a coluna **Ações** quando alguma linha traz botão. As outras quatro telas continuam com três colunas.
+- `components/ai-services-status.tsx` foi apagado, junto do selo **Ativada** que ficava no topo da caixa antiga.
+
+### Rodada 178 — Contagem de Configurações de API igual à lista
+
+- No **Status do serviço** de I.A., a linha **Chaves de API** virou **Configurações de API**, com a descrição “Linhas da lista: chaves de API e a configuração da Microsoft”.
+- A contagem passou a ser `keys.length + (microsoftListed ? 1 : 0)`, a mesma regra que monta a lista: as chaves salvas mais a linha da Microsoft, quando ela está na lista. Antes contava só as chaves, e a Microsoft ficava de fora.
+
+### Rodada 177 — Status dos serviços de I.A. em lista com colunas
+
+- O cartão **Status dos serviços de I.A.** (`/admin/configuracoes/ia`, componente `components/ai-services-status.tsx`) deixou de ser uma lista solta. Virou tabela com **Nome**, **Descrição do serviço**, **Status** e **Ações**, no mesmo desenho do quadro **Status do serviço**.
+- **Descrição do serviço** mostra a observação do provedor e, abaixo, o motivo do selo (conta vinculada, chave salva ou o que falta).
+- **Ações** mantém **Testar** e **Ativar**/**Desativar** em cada linha. As duas caixas continuam com papéis diferentes: a de cima resume a análise; a de baixo mostra e testa cada provedor.
+
+### Rodada 176 — Lista de Configurações de API sem a coluna Situação
+
+- A lista de **Configurações de API** (`/admin/configuracoes/ia`, componente `components/ai-keys-list.tsx`) ficou com **Nº**, **Nome**, **Chave da API** e **Ações**. O selo **Em uso** e o selo **Configurada**/**Incompleta** da linha da Microsoft saíram.
+- A largura que sobrava na coluna Situação passou para a coluna **Chave da API**, para as ações continuarem estreitas à direita.
+- Sem uso, saíram `cellTag` e a leitura de `emailCredentials` da página, que só alimentava o selo da Microsoft.
+
+### Rodada 175 — Limpeza do teste de envio, do status e do Blob
+
+- **Teste de envio do WhatsApp**: saíram as mensagens de erro que só o botão **Reenviar** gerava (`mensagem` e `reenvio`). A ação `resendWhatsappMessageAction` e a leitura de uma mensagem por id (`getWhatsappMessage`) foram apagadas, junto do export em `lib/actions.ts`.
+- **`lib/whatsapp.ts`**: saíram `listWhatsappMessages`, a interface `WhatsappMessage`, `whatsappKindLabel` e o mapa `KIND_LABELS`, que ficaram sem uso. O webhook e o envio continuam gravando por `saveWhatsappMessage`; o total da tela usa `whatsappMessageCount`.
+- **Status do serviço**: o componente ficou com três colunas e sem o tipo `ReactNode`, que só servia à ação.
+- **Vercel Blob**: a variável do selo passou a se chamar `blobReady`, para dizer que ela olha só o token.
+- **Imports sem uso**: saíram `formatDateTime` das Configurações de e-mail e `MicrosoftAccountFields` das Configurações do Teams. Conferi os nove arquivos mexidos com um script que compara cada import com o corpo do arquivo; nenhum ficou sem uso.
+
+### Rodada 174 — “I.A. em uso” segue a prioridade da análise
+
+- **Status do serviço de I.A.** (`/admin/configuracoes/ia`): o selo **I.A. em uso** deixou de olhar a chave marcada em Configurações de API. Agora usa `aiTriageConfig("chamados")`, a mesma ordem da análise: a 1ª opção salva em **Análise por I.A.** que consegue analisar agora, depois a 2ª e a 3ª. Sem nenhuma pronta, mostra **Sem chave**.
+- Sem prioridade salva, a tela fica em “Automático” e vale a chave em uso, como antes.
+- O Copilot só conta como disponível com a conta Microsoft do administrador primário vinculada; sem ela, a fila passa para a próxima I.A. pronta.
+
+### Rodada 173 — Status do serviço sem ações e teste de envio sem a lista de mensagens
+
+- **Status do serviço**: o quadro das cinco telas de configuração perdeu a coluna **Ações**. Ficaram **Nome**, **Descrição do serviço** e **Status**. O componente `components/service-status.tsx` não aceita mais `action` (os botões **Configurar**, **Abrir caixa de entrada** e **Ver conexão** saíram).
+- **Teste de envio do WhatsApp**: o quadro **Mensagens** saiu de dentro do cartão das credenciais. O componente `components/whatsapp-send-test.tsx` ficou só com o quadro **Enviar mensagem**; não recebe mais `messages` nem `total`, e a tela não carrega a lista de 20 mensagens para esse quadro.
+- A caixa de entrada do WhatsApp continua com a lista de mensagens no módulo WhatsApp.
+
 ### Rodada 172 — Selo do Vercel Blob segue o token de gravação
 
-- **Selo do topo**: no cartão **Vercel Blob** de Administração → Banco de dados (`/admin/backup`), o selo **Configurado**/**Não configurado** passou a olhar só o token de gravação (`blobConfigured = Boolean(blob)`). Antes exigia também o endereço do Blob Store ou o identificador `store_…`, e na Vercel aparecia **Não configurado** mesmo com `BLOB_READ_WRITE_TOKEN` injetado.
+- **Selo do topo**: no cartão **Vercel Blob** de Administração → Banco de dados (`/admin/backup`), o selo **Configurado**/**Não configurado** passou a olhar só o token de gravação (`blobReady = Boolean(blob)`). Antes exigia também o endereço do Blob Store ou o identificador `store_…`, e na Vercel aparecia **Não configurado** mesmo com `BLOB_READ_WRITE_TOKEN` injetado.
 - Endereço e identificador do Blob Store continuam na tela só para conferência; o envio de arquivo usa apenas o token.
 
 ### Rodada 171 — Status do serviço em lista com colunas

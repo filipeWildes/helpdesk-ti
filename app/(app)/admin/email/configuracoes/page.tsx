@@ -21,8 +21,6 @@ import {
   microsoftAnalysisMinutes,
   microsoftIntakeInstructions,
 } from "@/lib/settings";
-import { formatDateTime } from "@/lib/types";
-import { AI_SETTINGS_PATH } from "@/lib/routes";
 import { Icon } from "@/components/icons";
 import { ModalCancel, ModalForm } from "@/components/modal-form";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -132,12 +130,6 @@ export default async function EmailSettingsPage({
                   ? "Não autenticou"
                   : "Sem credenciais",
               tone: graph.ok ? "ok" : credentials.configured ? "error" : "warn",
-              action: (
-                <a href={AI_SETTINGS_PATH} className={buttonSecondary}>
-                  <Icon name="admin" className="h-4 w-4" />
-                  Configurar
-                </a>
-              ),
             },
             {
               name: "Remetente",

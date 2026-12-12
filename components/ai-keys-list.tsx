@@ -9,7 +9,7 @@ import {
 import { ConfirmAction } from "./confirm-action";
 import { Icon } from "./icons";
 import { ModalCancel, ModalForm } from "./modal-form";
-import { buttonPrimary, cellTag, inputClass, labelClass } from "./ui";
+import { buttonPrimary, inputClass, labelClass } from "./ui";
 
 export interface AiApiKeyView {
   id: string;
@@ -46,11 +46,8 @@ export function AiKeysList({
               <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <th data-column="numero" data-sort="none" className="w-16 px-3 py-3 text-center">Nº</th>
                 <th data-column="nome" className="px-5 py-3">Nome</th>
-                <th data-column="chave" className="px-3 py-3">Chave da API</th>
-                <th data-column="situacao" className="px-3 py-3">Situação</th>
-                <th data-column="acoes" className="w-full px-5 py-3 text-right">
-                  Ações
-                </th>
+                <th data-column="chave" className="w-full px-3 py-3">Chave da API</th>
+                <th data-column="acoes" className="px-5 py-3 text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -67,13 +64,6 @@ export function AiKeysList({
                   </td>
                   <td data-column="chave" className="max-w-[18rem] px-3 py-3">
                     <p className="break-all font-mono text-xs text-slate-600">{key.key}</p>
-                  </td>
-                  <td data-column="situacao" className="whitespace-nowrap px-3 py-3">
-                    {key.active ? (
-                      <span className={`${cellTag} bg-emerald-50 text-emerald-700 ring-emerald-200`}>
-                        Em uso
-                      </span>
-                    ) : null}
                   </td>
                   <td data-column="acoes" className="px-5 py-2">
                     <div className="flex flex-row flex-nowrap items-center justify-end gap-1.5">

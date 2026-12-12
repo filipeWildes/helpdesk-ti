@@ -14,7 +14,6 @@ import { formatDateTime } from "@/lib/types";
 import { ServiceStatus } from "@/components/service-status";
 import { Card, PageHeader, buttonPrimary, buttonSecondary, inputClass, labelClass } from "@/components/ui";
 import { Icon } from "@/components/icons";
-import { MicrosoftAccountFields } from "@/components/microsoft-config-modal";
 import Link from "next/link";
 
 /**
@@ -78,12 +77,6 @@ export default async function TeamsSettingsPage({
                 ? connection.accountEmail || "Vinculada"
                 : "Não vinculada",
               tone: connection.connected ? "ok" : "warn",
-              action: (
-                <Link href={AI_SETTINGS_PATH} className={buttonSecondary}>
-                  <Icon name="admin" className="h-4 w-4" />
-                  Configurar
-                </Link>
-              ),
             },
             {
               name: "Microsoft Graph",

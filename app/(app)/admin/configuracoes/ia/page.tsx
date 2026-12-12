@@ -2,12 +2,12 @@ import {
   addAiKeyAction,
   addMicrosoftConfigAction,
   removeMicrosoftConfigAction,
+  setAiProviderEnabledAction,
   setAiProvidersAction,
   setAiTriageAction,
 } from "@/lib/actions";
 import { isPrimaryAdmin, requireAdmin } from "@/lib/auth";
 import { aiProviderFromKey, aiProviderStatus, aiTriageConfig } from "@/lib/ai-triage";
-import { emailCredentials } from "@/lib/email";
 import { microsoftConnection } from "@/lib/microsoft";
 import {
   AI_PROVIDER_TIMEOUT_MAX,
@@ -26,8 +26,8 @@ import {
 } from "@/lib/settings";
 import { AiKeysList } from "@/components/ai-keys-list";
 import { AiTimeoutInput } from "@/components/ai-timeout-input";
-import { AiServicesStatus } from "@/components/ai-services-status";
-import { ServiceStatus } from "@/components/service-status";
+import { AiTestDialog } from "@/components/ai-test-dialog";
+import { ServiceStatus, type ServiceStatusItem } from "@/components/service-status";
 import { ConfirmAction } from "@/components/confirm-action";
 import {
   MicrosoftAccountFields,
@@ -41,7 +41,6 @@ import {
   PageHeader,
   buttonPrimary,
   buttonSecondary,
-  cellTag,
   inputClass,
   labelClass,
 } from "@/components/ui";
@@ -87,17 +86,13 @@ export default async function AiSettingsPage({
   const erro = typeof params.erro === "string" ? params.erro : null;
   const motivo = typeof params.motivo === "string" ? params.motivo : "";
 
-  const config = aiTriageConfig();
   const enabled = isAiTriageEnabled();
-  const active = Boolean(config) && enabled;
   const keys = listAiApiKeys();
   const activeKeyId = activeAiApiKeyId();
   // Configuração da Microsoft: entra na lista de configurações de API e abre no modal
   // com a conta vinculada, o prompt das entradas e as credenciais do Graph.
   const microsoftListed = isMicrosoftConfigListed();
-  const credentials = emailCredentials();
   const connection = microsoftConnection(admin.id);
-  const microsoftReady = credentials.configured || connection.connected;
   const microsoftLabel = microsoftConfigLabel();
   // O remetente de reserva e o endereço de retorno só são alterados pelo
   // administrador primário.
@@ -123,10 +118,42 @@ export default async function AiSettingsPage({
       (entry) => (aiProviderFromKey(entry.key) ?? "openai") === provider.value,
     ).length,
   }));
-  // Resumo do quadro Status do serviço, no topo da tela.
-  const activeKey = keys.find((entry) => entry.id === activeKeyId);
-  const activeProvider = activeKey ? (aiProviderFromKey(activeKey.key) ?? "openai") : null;
+  // Resumo do quadro Status do serviço, no topo da tela: a I.A. da 1ª opção da
+  // prioridade salva que consegue analisar agora. Sem nenhuma, as regras locais
+  // fecham a fila.
+  const nextProvider = aiTriageConfig("chamados")?.provider ?? null;
   const readyServices = services.filter((service) => service.ready).length;
+  // A contagem segue a lista de Configurações de API: as chaves e a linha da Microsoft.
+  const configCount = keys.length + (microsoftListed ? 1 : 0);
+  // Cada provedor entra na mesma lista do resumo, com o teste e o botão de ativar/desativar.
+  const providerItems: ServiceStatusItem[] = services.map((service) => ({
+    name: service.label,
+    description: `${service.note} ${
+      service.disabled ? "Desativada: não analisa chamados, e-mails nem chats." : service.reason
+    }`,
+    status: service.disabled ? "Desativada" : service.ready ? "Disponível" : "Indisponível",
+    tone: service.disabled ? "off" : service.ready ? "ok" : "warn",
+    action: (
+      <div className="flex flex-row flex-nowrap items-center justify-end gap-1.5">
+        <AiTestDialog provider={service.value} label={service.label} />
+        <form action={setAiProviderEnabledAction}>
+          <input type="hidden" name="provider" value={service.value} />
+          <input type="hidden" name="enabled" value={service.disabled ? "1" : "0"} />
+          <button
+            type="submit"
+            className={
+              service.disabled
+                ? "inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                : buttonSecondary
+            }
+          >
+            <Icon name={service.disabled ? "check" : "fechar"} className="h-4 w-4" />
+            {service.disabled ? "Ativar" : "Desativar"}
+          </button>
+        </form>
+      </div>
+    ),
+  }));
 
   return (
     <>
@@ -207,25 +234,34 @@ export default async function AiSettingsPage({
 
       <div className="grid items-stretch gap-3 lg:grid-cols-2">
         <ServiceStatus
-          description="Resumo da análise por inteligência artificial: se ela está ligada, qual I.A. atende hoje e quantas estão disponíveis para a próxima análise."
+          description="Resumo da análise por inteligência artificial e a situação de cada provedor. Teste cada I.A. sozinha e desative sem apagar a chave."
           items={[
             {
               name: "Análise por IA",
               description: "Classifica os chamados e as entradas de e-mail e Teams.",
               status: enabled ? "Ativada" : "Desativada",
               tone: enabled ? "ok" : "off",
+              action: (
+                <form action={setAiTriageAction}>
+                  <input type="hidden" name="enabled" value={enabled ? "0" : "1"} />
+                  <button type="submit" className={enabled ? buttonSecondary : buttonPrimary}>
+                    <Icon name={enabled ? "fechar" : "check"} className="h-4 w-4" />
+                    {enabled ? "Desativar" : "Ativar"}
+                  </button>
+                </form>
+              ),
             },
             {
               name: "I.A. em uso",
               description: "Provedor que atende a próxima análise.",
-              status: activeProvider ? aiProviderLabel(activeProvider) : "Sem chave",
-              tone: activeProvider ? "ok" : "warn",
+              status: nextProvider ? aiProviderLabel(nextProvider) : "Sem chave",
+              tone: nextProvider ? "ok" : "warn",
             },
             {
-              name: "Chaves de API",
-              description: "Chaves guardadas na lista de configurações.",
-              status: `${keys.length} cadastrada(s)`,
-              tone: keys.length ? "ok" : "warn",
+              name: "Configurações de API",
+              description: "Linhas da lista: chaves de API e a configuração da Microsoft.",
+              status: `${configCount} cadastrada(s)`,
+              tone: configCount ? "ok" : "warn",
             },
             {
               name: "I.As disponíveis",
@@ -233,53 +269,10 @@ export default async function AiSettingsPage({
               status: `${readyServices} de ${services.length}`,
               tone: readyServices ? "ok" : "warn",
             },
+            ...providerItems,
           ]}
           note="Sem nenhuma I.A. disponível, a abertura dos chamados segue apenas pelas regras locais."
         />
-
-        <Card className="h-full p-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="font-semibold text-slate-900">Status dos serviços de I.A.</h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Teste cada I.A. sozinha e desative sem apagar a chave. Sem nenhuma disponível, o
-                sistema usa as regras locais.
-              </p>
-            </div>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                active
-                  ? "bg-emerald-50 text-emerald-700"
-                  : enabled
-                    ? "bg-amber-50 text-amber-700"
-                    : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              {active ? "Ativada" : enabled ? "Sem chave configurada" : "Desativada"}
-            </span>
-          </div>
-
-          <AiServicesStatus services={services} />
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-            <p className="min-w-0 text-xs text-slate-500">
-              A análise das entradas por IA está{" "}
-              <span className="font-semibold text-slate-900">
-                {enabled ? "ativada" : "desativada"}
-              </span>
-              . Desativada, a abertura dos chamados segue apenas pelas regras locais.
-            </p>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <form action={setAiTriageAction}>
-                <input type="hidden" name="enabled" value={enabled ? "0" : "1"} />
-                <button type="submit" className={enabled ? buttonSecondary : buttonPrimary}>
-                  <Icon name={enabled ? "fechar" : "check"} className="h-4 w-4" />
-                  {enabled ? "Desativar análise por IA" : "Ativar análise por IA"}
-                </button>
-              </form>
-            </div>
-          </div>
-        </Card>
 
         <Card className="h-full p-4">
           <MicrosoftAccountFields adminId={admin.id} />
@@ -384,17 +377,6 @@ export default async function AiSettingsPage({
                       <p className="text-xs text-slate-600">
                         Microsoft Graph, conta Microsoft e prompt das entradas
                       </p>
-                    </td>
-                    <td data-column="situacao" className="whitespace-nowrap px-3 py-3">
-                      <span
-                        className={`${cellTag} ${
-                          microsoftReady
-                            ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                            : "bg-amber-50 text-amber-700 ring-amber-200"
-                        }`}
-                      >
-                        {microsoftReady ? "Configurada" : "Incompleta"}
-                      </span>
                     </td>
                     <td data-column="acoes" className="px-5 py-2">
                       <div className="flex flex-row flex-nowrap items-center justify-end gap-1.5">

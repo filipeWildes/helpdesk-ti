@@ -104,9 +104,9 @@ export default async function BackupPage({
     ? fs.readdirSync(uploadsDir).filter((name) => !name.startsWith(".")).length
     : 0;
   const tursoConfigured = Boolean(url && token);
-  // Mesma regra do selo do token: o envio de arquivo usa só o token de gravação,
-  // que a Vercel injeta. O endereço e o identificador do Blob Store são só conferência.
-  const blobConfigured = Boolean(blob);
+  // O Blob depende só do token de gravação, que a Vercel injeta. O endereço e o
+  // identificador do Blob Store servem só para conferência.
+  const blobReady = Boolean(blob);
   const tursoSize = databaseOrigin() === "turso" ? databaseSize() : null;
   const blobSize = await blobStoreSize();
 
@@ -171,6 +171,30 @@ export default async function BackupPage({
               : "Não foi possível restaurar este backup. O banco atual foi preservado."}
         </div>
       ) : null}
+
+      <ServiceStatus
+        className="mb-3 p-4"
+        description="Situação das duas contas da nuvem usadas pelo sistema aberto na Vercel."
+        items={[
+          {
+            name: "Turso",
+            description: `Banco: ${
+              databaseOrigin() === "turso" ? "Turso (nuvem)" : "SQLite local"
+            } · schema ${schemaVersion} · ${formatSize(tursoSize)}.`,
+            status: tursoConfigured ? "Configurado" : "Pendente",
+            tone: tursoConfigured ? "ok" : "warn",
+          },
+          {
+            name: "Vercel Blob",
+            description: `${
+              blobUrl ? displayUrl(blobUrl) : "Endereço não informado"
+            } · ${formatSize(blobSize)} em arquivos.`,
+            status: blob ? "Token salvo" : "Sem token",
+            tone: blob ? "ok" : "warn",
+          },
+        ]}
+        note="Na Vercel, o Blob Store injeta BLOB_READ_WRITE_TOKEN e o Turso injeta TURSO_DATABASE_URL e TURSO_AUTH_TOKEN. Na máquina local, rode vercel env pull .env.local para usar as mesmas credenciais."
+      />
 
       <div className="grid items-stretch gap-3 lg:grid-cols-2">
         <Card className="h-full p-4">
@@ -353,12 +377,12 @@ export default async function BackupPage({
             </div>
             <span
               className={`inline-flex h-7 min-w-24 shrink-0 items-center justify-center rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
-                blobConfigured
+                blobReady
                   ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                   : "bg-slate-100 text-slate-500 ring-slate-200"
               }`}
             >
-              {blobConfigured ? "Configurado" : "Não configurado"}
+              {blobReady ? "Configurado" : "Não configurado"}
             </span>
           </div>
 
@@ -432,35 +456,6 @@ export default async function BackupPage({
             </div>
           </form>
         </Card>
-
-        <ServiceStatus
-          description="Situação das duas contas da nuvem usadas pelo sistema aberto na Vercel."
-          items={[
-            {
-              name: "Turso",
-              description: `Banco: ${
-                databaseOrigin() === "turso" ? "Turso (nuvem)" : "SQLite local"
-              } · schema ${schemaVersion} · ${formatSize(tursoSize)}.`,
-              status: tursoConfigured ? "Configurado" : "Pendente",
-              tone: tursoConfigured ? "ok" : "warn",
-              action: (
-                <a href="#conexao" className={buttonSecondary}>
-                  <Icon name="olho" className="h-4 w-4" />
-                  Ver conexão
-                </a>
-              ),
-            },
-            {
-              name: "Vercel Blob",
-              description: `${
-                blobUrl ? displayUrl(blobUrl) : "Endereço não informado"
-              } · ${formatSize(blobSize)} em arquivos.`,
-              status: blob ? "Token salvo" : "Sem token",
-              tone: blob ? "ok" : "warn",
-            },
-          ]}
-          note="Na Vercel, o Blob Store injeta BLOB_READ_WRITE_TOKEN e o Turso injeta TURSO_DATABASE_URL e TURSO_AUTH_TOKEN. Na máquina local, rode vercel env pull .env.local para usar as mesmas credenciais."
-        />
       </div>
 
       <Card className="mt-3 p-4">

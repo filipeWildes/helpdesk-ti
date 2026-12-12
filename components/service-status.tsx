@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import { Card, cellTag } from "./ui";
 
 /**
- * Quadro **Status do serviço**, igual nas cinco telas de configuração: uma lista
- * com nome, descrição do serviço, o selo de situação e o botão de ação, quando
- * existe. Cada tela passa as próprias linhas; o desenho fica aqui.
+ * Quadro **Status do serviço**, igual nas telas de configuração: uma lista com
+ * nome, descrição do serviço e o selo de situação. Cada tela passa as próprias
+ * linhas; o desenho fica aqui. A coluna **Ações** só aparece quando alguma linha
+ * traz um botão.
  */
 export type ServiceStatusTone = "ok" | "warn" | "off" | "error";
 
@@ -34,6 +35,8 @@ export function ServiceStatus({
   note?: string;
   className?: string;
 }) {
+  const hasActions = items.some((item) => item.action);
+
   return (
     <Card className={className}>
       <h2 className="font-semibold text-slate-900">Status do serviço</h2>
@@ -47,7 +50,7 @@ export function ServiceStatus({
                 <th className="px-4 py-2">Nome</th>
                 <th className="w-full px-4 py-2">Descrição do serviço</th>
                 <th className="px-4 py-2">Status</th>
-                <th className="px-4 py-2 text-right">Ações</th>
+                {hasActions ? <th className="px-4 py-2 text-right">Ações</th> : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -60,9 +63,11 @@ export function ServiceStatus({
                   <td className="whitespace-nowrap px-4 py-2">
                     <span className={`${cellTag} ${TONES[item.tone ?? "ok"]}`}>{item.status}</span>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2 text-right">
-                    {item.action ?? <span className="text-xs text-slate-400">—</span>}
-                  </td>
+                  {hasActions ? (
+                    <td className="whitespace-nowrap px-4 py-2 text-right">
+                      {item.action ?? <span className="text-xs text-slate-400">—</span>}
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

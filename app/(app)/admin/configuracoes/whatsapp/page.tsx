@@ -12,7 +12,6 @@ import { whatsappIntakeInstructions } from "@/lib/settings";
 import {
   WHATSAPP_WEBHOOK_PATH,
   ensureWhatsappVerifyToken,
-  listWhatsappMessages,
   maskSecret,
   whatsappCallbackUrl,
   whatsappCredentials,
@@ -64,7 +63,6 @@ export default async function WhatsappSettingsPage({
   const token = whatsappVerifyToken();
   const credentials = whatsappCredentials();
   const ready = Boolean(credentials.phoneNumberId && credentials.accessToken);
-  const messages = listWhatsappMessages(20);
   const total = whatsappMessageCount();
   const instructions = whatsappIntakeInstructions();
   const primary = isPrimaryAdmin(admin);
@@ -151,12 +149,6 @@ export default async function WhatsappSettingsPage({
             description: "Mensagens recebidas e enviadas guardadas no banco.",
             status: String(total),
             tone: "ok",
-            action: (
-              <a href={WHATSAPP_INBOX_PATH} className={buttonSecondary}>
-                <Icon name="seta" className="h-4 w-4" />
-                Abrir caixa de entrada
-              </a>
-            ),
           },
         ]}
         note="A Meta só entrega mensagens com o endereço e o token cadastrados no painel dela. O envio exige o ID do número e o token de acesso."
@@ -446,14 +438,11 @@ export default async function WhatsappSettingsPage({
               </span>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Envio de texto livre pela Cloud API com os dados acima, e a lista das mensagens
-              recebidas e enviadas. Cada linha tem o botão <strong>Reenviar</strong>, que manda o
-              mesmo texto para o mesmo número.
+              Envio de texto livre pela Cloud API com os dados acima. A Meta aceita texto livre até
+              24 horas depois da última mensagem do cliente.
             </p>
             <div className="mt-3">
               <WhatsappSendTest
-                messages={messages}
-                total={total}
                 ok={ok}
                 erro={erro}
                 motivo={motivo}
