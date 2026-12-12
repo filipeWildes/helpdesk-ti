@@ -41,6 +41,7 @@ export {
   setAiProvidersAction,
   setAiProviderEnabledAction,
   saveMicrosoftIntakeInstructionsAction,
+  saveEmailOutgoingInstructionsAction,
   saveTeamsIntakeInstructionsAction,
   addAiKeyAction,
   updateAiKeyAction,

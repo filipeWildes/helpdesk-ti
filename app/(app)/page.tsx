@@ -246,8 +246,12 @@ export default async function DashboardPage({
       key: `low-stock:${inventory.lowStock.length}`,
       tone: "warning",
       icon: "impressao",
+      // O quadro conta quem está no mínimo ou abaixo dele: a quantidade igual ao mínimo
+      // também precisa de reposição, mas não está abaixo dele.
       title: `${inventory.lowStock.length} ${
-        inventory.lowStock.length === 1 ? "insumo abaixo do mínimo" : "insumos abaixo do mínimo"
+        inventory.lowStock.length === 1
+          ? "insumo no estoque mínimo ou abaixo"
+          : "insumos no estoque mínimo ou abaixo"
       }`,
       description: `Reposição pendente: ${names}${inventory.lowStock.length > 3 ? " · …" : ""}`,
       href: canEquipment ? "/admin/impressao/lista?estoque=baixo" : undefined,
@@ -538,9 +542,11 @@ export default async function DashboardPage({
             columns={4}
           />
         ) : summaryVisible.length ? (
-          <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          // Quantos quadros ficarem visíveis, eles se dividem na largura do painel e o
+          // último termina na mesma margem da lista da caixa de entrada.
+          <div className="mb-5 flex flex-wrap gap-4">
             {summaryVisible.map(({ key }) => (
-              <div key={key} className="h-full">
+              <div key={key} className="h-full min-w-0 flex-1 basis-[13rem]">
                 {summaryContent(key)}
               </div>
             ))}
@@ -564,9 +570,9 @@ export default async function DashboardPage({
             <DashboardGrid items={gridItems} showHint={!showSummary} />
           </div>
         ) : visible.length ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="flex flex-wrap gap-4">
             {visible.map(({ key, widget }) => (
-              <div key={key} className="h-full min-w-0">
+              <div key={key} className="h-full min-w-0 flex-1 basis-[18rem]">
                 {widgetContent(key, widget!.title, widget!.hint)}
               </div>
             ))}

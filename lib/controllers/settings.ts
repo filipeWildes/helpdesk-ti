@@ -31,6 +31,7 @@ import {
   setAiProviderEnabled,
   setAiProviderPriority,
   setAiProviderTimeouts,
+  setEmailOutgoingInstructions,
   setMicrosoftConfigListed,
   setMicrosoftIntakeInstructions,
   setSetting,
@@ -212,6 +213,26 @@ export async function saveMicrosoftIntakeInstructionsAction(
   revalidatePath(EMAIL_INBOX_PATH);
   revalidatePath(TEAMS_INBOX_PATH);
   redirect(`${EMAIL_SETTINGS_PATH}?ok=instrucoes`);
+}
+
+/** Prompt dos e-mails de saída: vale para as respostas e requisições do módulo E-mail. */
+export async function saveEmailOutgoingInstructionsAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const instructions = String(formData.get("instructions") ?? "").trim();
+  if (instructions.length < 20) redirect(`${EMAIL_SETTINGS_PATH}?erro=instrucoes-saida`);
+
+  setEmailOutgoingInstructions(instructions);
+  logActivity({
+    kind: "sistema",
+    action: "Configuração",
+    summary: "Prompt dos e-mails de saída atualizado",
+    detail: `O texto que orienta a IA ao escrever os e-mails foi atualizado por ${admin.name} (${instructions.length} caracteres).`,
+    actorId: admin.id,
+    actorName: admin.name,
+  });
+
+  revalidatePath(EMAIL_SETTINGS_PATH);
+  redirect(`${EMAIL_SETTINGS_PATH}?ok=instrucoes-saida`);
 }
 
 /** Prompt salvo em Configurações do Teams: vale só para os chats 1:1 do Teams. */

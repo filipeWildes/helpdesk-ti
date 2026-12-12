@@ -141,8 +141,8 @@ export default async function WhatsappSettingsPage({
         note="A Meta só entrega mensagens com o endereço e o token cadastrados no painel dela. O envio exige o ID do número e o token de acesso."
       />
 
-      <div className="grid items-start gap-3 lg:grid-cols-2">
-        <Card className="p-4">
+      <div className="grid items-stretch gap-3 lg:grid-cols-2">
+        <Card className="h-full p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold text-slate-900">Endereço de retorno de chamada</h2>
@@ -305,7 +305,7 @@ export default async function WhatsappSettingsPage({
           </section>
         </Card>
 
-        <Card className="p-4">
+        <Card className="flex h-full flex-col p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold text-slate-900">Credenciais do envio</h2>
@@ -407,7 +407,7 @@ export default async function WhatsappSettingsPage({
             no lugar dos campos.
           </div>
 
-          <section className="mt-4 border-t border-slate-100 pt-4">
+          <section className="mt-auto border-t border-slate-100 pt-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <h3 className="font-semibold text-slate-900">Teste de envio</h3>
               <span

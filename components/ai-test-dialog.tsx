@@ -114,7 +114,16 @@ function StepMark({ index, status }: { index: number; status: StepStatus | "pend
  * chamada do sistema com um exemplo e mostra, passo a passo, onde o fluxo passou
  * ou parou. Só o administrador vê.
  */
-export function AiTestDialog({ provider, label }: { provider: string; label: string }) {
+export function AiTestDialog({
+  provider,
+  label,
+  compact = false,
+}: {
+  provider: string;
+  label: string;
+  /** Botão menor, para o rodapé dos quadros de status. */
+  compact?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [service, setService] = useState<TestService>("leitura");
   const [channel, setChannel] = useState<TestChannel>("email");
@@ -191,7 +200,9 @@ export function AiTestDialog({ provider, label }: { provider: string; label: str
     }
   }, [provider, service, channel]);
 
+  // O teste só começa quando o usuário clica em “Iniciar teste” dentro da janela.
   useEffect(() => {
+    if (attempt === 0) return;
     if (!open) return;
     void run();
   }, [open, attempt, run]);
@@ -224,8 +235,16 @@ export function AiTestDialog({ provider, label }: { provider: string; label: str
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={buttonSecondary}>
-        <Icon name="olho" className="h-4 w-4" />
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={
+          compact
+            ? "inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
+            : buttonSecondary
+        }
+      >
+        <Icon name="olho" className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
         Testar
       </button>
 

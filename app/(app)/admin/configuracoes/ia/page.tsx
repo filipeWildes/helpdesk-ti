@@ -24,7 +24,9 @@ import {
   listAiApiKeys,
   microsoftConfigLabel,
 } from "@/lib/settings";
+import type { ReactNode } from "react";
 import { AiKeysList } from "@/components/ai-keys-list";
+import { AiTaskSwitcher } from "@/components/ai-task-switcher";
 import { AiTimeoutInput } from "@/components/ai-timeout-input";
 import { AiTestDialog } from "@/components/ai-test-dialog";
 import { ServiceStatus, type ServiceStatusItem } from "@/components/service-status";
@@ -125,35 +127,48 @@ export default async function AiSettingsPage({
   const readyServices = services.filter((service) => service.ready).length;
   // A contagem segue a lista de Configurações de API: as chaves e a linha da Microsoft.
   const configCount = keys.length + (microsoftListed ? 1 : 0);
+  // Descrição curta na lista: o detalhe fica na configuração e na janela de teste.
+  const providerDescriptions: Record<string, string> = {
+    copilot: "Conta Microsoft vinculada pelo administrador primário.",
+    gemini: "Chave do Google AI Studio salva em Configurações de API.",
+    openai: "Chave da OpenAI (ou do gateway) salva em Configurações de API.",
+    anthropic: "Chave da Anthropic salva em Configurações de API.",
+  };
   // Cada provedor entra na mesma lista do resumo, com o teste e o botão de ativar/desativar.
   const providerItems: ServiceStatusItem[] = services.map((service) => ({
     name: service.label,
-    description: `${service.note} ${
-      service.disabled ? "Desativada: não analisa chamados, e-mails nem chats." : service.reason
-    }`,
+    description: providerDescriptions[service.value] ?? service.note,
     status: service.disabled ? "Desativada" : service.ready ? "Disponível" : "Indisponível",
     tone: service.disabled ? "off" : service.ready ? "ok" : "warn",
-    action: (
-      <div className="flex flex-row flex-nowrap items-center justify-end gap-1.5">
-        <AiTestDialog provider={service.value} label={service.label} />
-        <form action={setAiProviderEnabledAction}>
-          <input type="hidden" name="provider" value={service.value} />
-          <input type="hidden" name="enabled" value={service.disabled ? "1" : "0"} />
-          <button
-            type="submit"
-            className={
-              service.disabled
-                ? "inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
-                : buttonSecondary
-            }
-          >
-            <Icon name={service.disabled ? "check" : "fechar"} className="h-4 w-4" />
-            {service.disabled ? "Ativar" : "Desativar"}
-          </button>
-        </form>
-      </div>
-    ),
   }));
+  // Botões do quadro Status das I.A., fora da lista: teste e ativar/desativar de cada I.A.
+  const providerActions = (
+    <div className="grid w-full gap-1">
+      {services.map((service) => (
+        <div key={service.value} className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-medium text-slate-500">{service.label}</span>
+          <div className="flex items-center gap-1">
+          <AiTestDialog provider={service.value} label={service.label} compact />
+          <form action={setAiProviderEnabledAction}>
+            <input type="hidden" name="provider" value={service.value} />
+            <input type="hidden" name="enabled" value={service.disabled ? "1" : "0"} />
+            <button
+              type="submit"
+              className={
+                service.disabled
+                  ? "inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                  : "inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
+              }
+            >
+              <Icon name={service.disabled ? "check" : "fechar"} className="h-3.5 w-3.5" />
+              {service.disabled ? "Ativar" : "Desativar"}
+            </button>
+          </form>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <>
@@ -235,7 +250,6 @@ export default async function AiSettingsPage({
       <div className="grid items-stretch gap-3 lg:grid-cols-2">
         <ServiceStatus
           className="h-full p-4"
-          layout="stacked"
           description="Resumo da análise por inteligência artificial: se ela está ligada, qual I.A. atende, quantas configurações de API existem e quantas I.As estão prontas."
           items={[
             {
@@ -243,15 +257,6 @@ export default async function AiSettingsPage({
               description: "Classifica os chamados e as entradas de e-mail e Teams.",
               status: enabled ? "Ativada" : "Desativada",
               tone: enabled ? "ok" : "off",
-              action: (
-                <form action={setAiTriageAction}>
-                  <input type="hidden" name="enabled" value={enabled ? "0" : "1"} />
-                  <button type="submit" className={enabled ? buttonSecondary : buttonPrimary}>
-                    <Icon name={enabled ? "fechar" : "check"} className="h-4 w-4" />
-                    {enabled ? "Desativar" : "Ativar"}
-                  </button>
-                </form>
-              ),
             },
             {
               name: "I.A. em uso",
@@ -268,18 +273,27 @@ export default async function AiSettingsPage({
             {
               name: "I.As disponíveis",
               description: "Provedores prontos para analisar agora.",
-              status: `${readyServices} de ${services.length}`,
+                            status: `${readyServices} de ${services.length}`,
               tone: readyServices ? "ok" : "warn",
             },
           ]}
+          footer={
+            <form action={setAiTriageAction}>
+              <input type="hidden" name="enabled" value={enabled ? "0" : "1"} />
+              <button type="submit" className={enabled ? buttonSecondary : buttonPrimary}>
+                <Icon name={enabled ? "fechar" : "check"} className="h-4 w-4" />
+                {enabled ? "Desativar" : "Ativar"}
+              </button>
+            </form>
+          }
         />
 
         <ServiceStatus
           title="Status das I.A."
           className="h-full p-4"
-          layout="stacked"
           description="Situação de cada provedor de I.A. Teste cada uma sozinha e desative sem apagar a chave."
           items={providerItems}
+          footer={providerActions}
           note="Sem nenhuma I.A. disponível, a abertura dos chamados segue apenas pelas regras locais."
         />
 
@@ -297,11 +311,15 @@ export default async function AiSettingsPage({
           </div>
 
           <form action={setAiProvidersAction} className="mt-3 space-y-2">
-            {taskProviders.map(({ task, priority, timeouts }) => (
-              <fieldset
-                key={task.value}
-                className="rounded-lg border border-slate-200 px-2.5 pb-2 pt-1"
-              >
+            <AiTaskSwitcher
+              options={AI_TASKS.map((task) => ({ value: task.value, label: task.label }))}
+              panels={Object.fromEntries(
+                taskProviders.map(({ task, priority, timeouts }) => [
+                  task.value,
+                  <fieldset
+                    key={task.value}
+                    className="rounded-lg border border-slate-200 px-2.5 pb-2 pt-1"
+                  >
                 <legend className="px-1 text-xs font-semibold text-slate-800">
                   {task.label}
                 </legend>
@@ -341,8 +359,10 @@ export default async function AiSettingsPage({
                     </div>
                   ))}
                 </div>
-              </fieldset>
-            ))}
+              </fieldset>,
+                ]),
+              )}
+            />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="min-w-0 text-[11px] text-slate-500">
                 Tempo de espera de cada I.A. antes de passar para a próxima (padrão: 30 segundos).

@@ -1168,6 +1168,40 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 191 — Aviso de insumos com o texto certo
+
+- O aviso de insumos do **Quadro de avisos** dizia “insumo(s) abaixo do mínimo” para itens cujo saldo era **igual** ao mínimo. A regra do sistema é repor quando o saldo chega ao mínimo (`stock <= min_stock`), então o texto passou a dizer **“insumo no estoque mínimo ou abaixo”** (e o plural “insumos no estoque mínimo ou abaixo”).
+- A contagem e o link para `?estoque=baixo` não mudaram: continuam incluindo os itens no mínimo.
+- O cartão **Reposição pendente** já usava o texto “Insumos no estoque mínimo ou abaixo”.
+
+### Rodada 190 — Segundo prompt em Configurações de e-mail
+
+- **Duas caixas de prompt**: o quadro **Prompt da análise dos e-mails** virou dois quadros lado a lado, com a mesma altura: **Prompt da análise das entradas** (a IA lê os e-mails recebidos e abre chamados: `microsoft_intake_instructions`) e **Prompt da análise das saídas** (a IA escreve os e-mails que o sistema envia: `email_outgoing_instructions`).
+- **Novo prompt das saídas**: texto de fábrica em `DEFAULT_EMAIL_OUTGOING_INSTRUCTIONS`, para o tom, o tamanho do texto, os dados que não podem mudar, a tabela de itens e a assinatura. A ação `saveEmailOutgoingInstructionsAction` valida pelo menos 20 caracteres, registra no log e volta para `?ok=instrucoes-saida`.
+- **Uso na geração do corpo**: `composeEmailBody` (em `lib/email.ts`) passou a enviar o prompt das saídas junto das regras técnicas de ``INSTRUCOES_CORPO`` ao provedor de I.A. Sem valor salvo, vale o texto de fábrica.
+
+### Rodada 189 — Quadros do painel ocupam a largura toda
+
+- **Painel principal**: as duas fileiras de quadros (**resumos** e **quadros do painel**) deixaram de usar colunas fixas (`grid`) e passaram a usar `flex flex-wrap` com `flex-1`. Quantos quadros ficarem visíveis, eles se dividem na largura do painel e o último termina na mesma margem da lista da caixa de entrada de e-mails (1240 px numa tela de 1280 px).
+- Com quatro resumos visíveis ficam quatro por linha; com dois, cada um ocupa metade da largura, sem sobra à direita.
+
+### Rodada 188 — Larguras da tabela de itens do e-mail de requisição
+
+- **Larguras das colunas**: a tabela **Item / Descrição / Quantidade / Especificação-Marca** do e-mail de requisição de insumos passou a usar as larguras da imagem de referência: **Item 19%**, **Descrição 26,5%**, **Quantidade 22%** e **Especificação/Marca 23%**, com a tabela em `table-layout:fixed`. Numa tabela de 528 px as colunas ficam com 114, 152, 128 e 134 px, como na imagem.
+- **Cabeçalho em 11 px**: "Especificação/Marca" fica em uma linha só na coluna.
+- **Largura em porcentagem**: `keepWidth` (em `fitItemsTable`) passou a aceitar `width` em `px` ou em `%`, e repete o valor no atributo `width` da célula.
+- **Vale para a prévia e para o envio**: a função `itemsTableWidths` (em `lib/email.ts`) roda dentro de `fitItemsTable`, que já é usada por `emailPreviewHtml` e por `outlookEmailHtml`. Por isso a mudança vale também para modelos já gravados no banco, sem migração.
+- O modelo de fábrica (`EMAIL_REQUISITION_BODY`, em `lib/db.ts`) e a tabela de reserva (`itemsListHtml`) usam as mesmas larguras.
+
+### Rodada 187 — Listas compactas, teste sob clique e dropdown de serviço
+
+- **Listas compactas**: os quadros **Status do serviço** e **Status das I.A.** (Administração → Configurações → I.A.) passaram a mostrar a tabela com três colunas: **Nome**, **Descrição do serviço** e **Status**. A coluna de ações saiu da lista.
+- **Botões fora da lista**: o **Desativar**/**Ativar** da análise por IA ficou no fim do quadro **Status do serviço**, alinhado à direita. Os botões **Testar** e **Ativar**/**Desativar** de cada I.A. ficaram no fim do quadro **Status das I.A.**, no mesmo alinhamento.
+- **Teste só no clique**: abrir a janela de teste de uma I.A. não dispara mais a chamada ao provedor. O teste começa quando o usuário clica em **Iniciar teste** na janela.
+- **Dropdown de serviço**: o quadro **Análise por I.A.** ganhou o seletor **Serviço**, com **Chamados**, **E-mails**, **WhatsApp** e **Chats do Teams**. A tela mostra as opções do serviço escolhido; **Salvar prioridades** grava os quatro de uma vez.
+- **Alturas iguais**: os quadros **Conta Microsoft** e **Análise por I.A.** ficam com a mesma altura, e os quadros **Endereço de retorno de chamada** e **Credenciais do envio** (WhatsApp) também.
+- `components/service-status.tsx`: a lista perdeu a coluna de ações e ganhou a prop `footer`, para os botões do rodapé.
+
 ### Rodada 186 — Quadro Status das I.A. ao lado do Status do serviço
 
 - Em Administração → Configurações → I.A., as quatro linhas dos provedores (**Microsoft 365 Copilot**, **Google Gemini**, **OpenAI** e **Anthropic**) saíram do quadro **Status do serviço** e passaram para um quadro novo, **Status das I.A.**, na mesma linha, ao lado dele.

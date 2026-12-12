@@ -326,6 +326,32 @@ export function setMicrosoftIntakeInstructions(value: string): void {
   setSetting(MICROSOFT_INTAKE_INSTRUCTIONS_SETTING, value.trim());
 }
 
+/**
+ * Texto de fábrica das instruções da IA que escreve os e-mails de saída do módulo
+ * E-mail (respostas e requisições). O prompt das entradas fica em
+ * `microsoft_intake_instructions`; este é o das saídas.
+ */
+export const DEFAULT_EMAIL_OUTGOING_INSTRUCTIONS = [
+  "Escreva em nome da equipe de TI da DBS Group, em português do Brasil, com tom cordial, direto e sem formalidade excessiva.",
+  "Comece pelo pedido ou pela resposta e mantenha o texto curto: um parágrafo de abertura, os dados e o fechamento.",
+  "Preserve todos os dados do modelo e da requisição: nomes, setores, filiais, prazos, quantidades, patrimônios e valores não podem mudar.",
+  "Repita os nomes dos materiais como foram recebidos, sem corrigir, abreviar ou traduzir.",
+  "Mantenha a tabela de itens do modelo exatamente como está: Item, Descrição, Quantidade e Especificação/Marca.",
+  "Não invente informação nova, não prometa prazo que não esteja escrito e não inclua assunto nem assinatura: eles entram automáticos.",
+].join("\n");
+
+/** Prompt próprio da análise e da redação dos e-mails de saída. */
+export const EMAIL_OUTGOING_INSTRUCTIONS_SETTING = "email_outgoing_instructions";
+
+export function emailOutgoingInstructions(): string {
+  const stored = getSetting(EMAIL_OUTGOING_INSTRUCTIONS_SETTING);
+  return stored && stored.trim() ? stored : DEFAULT_EMAIL_OUTGOING_INSTRUCTIONS;
+}
+
+export function setEmailOutgoingInstructions(value: string): void {
+  setSetting(EMAIL_OUTGOING_INSTRUCTIONS_SETTING, value.trim());
+}
+
 /** Prompt próprio da análise dos chats 1:1 do Teams, com texto de fábrica próprio. */
 export const TEAMS_INTAKE_INSTRUCTIONS_SETTING = "teams_intake_instructions";
 

@@ -3,6 +3,7 @@ import {
   createEmailTypeAction,
   deleteEmailRecipientAction,
   deleteEmailTypeAction,
+  saveEmailOutgoingInstructionsAction,
   saveEmailSenderAction,
   saveMicrosoftIntakeInstructionsAction,
   setMicrosoftAnalysisMinutesAction,
@@ -18,6 +19,7 @@ import {
   listEmailTypes,
 } from "@/lib/email";
 import {
+  emailOutgoingInstructions,
   microsoftAnalysisMinutes,
   microsoftIntakeInstructions,
 } from "@/lib/settings";
@@ -47,6 +49,8 @@ const OK_MESSAGES: Record<string, string> = {
     "E-mail remetente salvo. O administrador primário envia por este endereço; os demais usam o e-mail do próprio cadastro.",
   instrucoes:
     "Prompt da análise dos e-mails salvo. A IA passa a usá-lo ao ler os e-mails.",
+  "instrucoes-saida":
+    "Prompt da análise das saídas de e-mail salvo. A IA passa a usá-lo ao escrever os e-mails.",
   intervalo: "Intervalo entre análises salvo. Com a análise automática ligada, uma verificação roda no máximo uma vez a cada intervalo.",
 };
 
@@ -70,6 +74,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   "remetente-graph":
     "As credenciais do Microsoft Graph precisam estar cadastradas e funcionando para alterar o e-mail remetente. Ajuste-as em Administração → Configurações → I.A. e tente de novo.",
   instrucoes: "As instruções precisam ter pelo menos 20 caracteres; nada foi alterado.",
+  "instrucoes-saida": "As instruções precisam ter pelo menos 20 caracteres; nada foi alterado.",
   intervalo: "O tempo de análise precisa ser um número inteiro de 1 a 1.440 minutos.",
 };
 
@@ -95,8 +100,10 @@ export default async function EmailSettingsPage({
     ? await checkGraphCredentials()
     : { ok: false, error: "Credenciais do Microsoft Graph não cadastradas." };
   const senderEditable = canEditSender && graph.ok;
-  // Prompt da IA ao ler os e-mails; o dos chats do Teams fica em Configurações do Teams.
+  // Prompt da IA ao ler os e-mails (entradas); o dos chats do Teams fica em
+  // Configurações do Teams. O das saídas é o texto usado ao escrever os e-mails.
   const instructions = microsoftIntakeInstructions();
+  const outgoingInstructions = emailOutgoingInstructions();
   // Intervalo entre as passagens da análise automática (saiu do modal da Microsoft).
   const minutos = microsoftAnalysisMinutes();
 
@@ -627,17 +634,20 @@ export default async function EmailSettingsPage({
           </div>
         </Card>
 
-        <Card className="p-4 lg:col-span-2">
-          <h2 className="font-semibold text-slate-900">Prompt da análise dos e-mails</h2>
+        <Card className="flex h-full flex-col p-4">
+          <h2 className="font-semibold text-slate-900">Prompt da análise das entradas</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Este texto é o campo de instruções da IA ao ler os e-mails e abrir os chamados: o
-            que conta como pedido, o que ignorar e como preencher o chamado. Vale para todos os
-            usuários conectados. Os chats 1:1 do Teams têm o próprio prompt, em Configurações do
-            Teams.
+            Este texto é o campo de instruções da IA ao ler os e-mails recebidos e abrir os
+            chamados: o que conta como pedido, o que ignorar e como preencher o chamado. Vale para
+            todos os usuários conectados. Os chats 1:1 do Teams têm o próprio prompt, em
+            Configurações do Teams.
           </p>
 
-          <form action={saveMicrosoftIntakeInstructionsAction} className="mt-4 space-y-3">
-            <div>
+          <form
+            action={saveMicrosoftIntakeInstructionsAction}
+            className="mt-4 flex min-h-0 flex-1 flex-col gap-3"
+          >
+            <div className="flex min-h-0 flex-1 flex-col">
               <label className={labelClass} htmlFor="intake-instructions">
                 Instruções da IA ao ler os e-mails
               </label>
@@ -649,7 +659,7 @@ export default async function EmailSettingsPage({
                 minLength={20}
                 maxLength={4000}
                 defaultValue={instructions}
-                className={`${inputClass} font-mono text-xs leading-relaxed`}
+                className={`${inputClass} min-h-40 flex-1 font-mono text-xs leading-relaxed`}
               />
               <p className="mt-1 text-xs text-slate-500">
                 Cada linha é uma regra. Peça para a IA responder{" "}
@@ -658,7 +668,46 @@ export default async function EmailSettingsPage({
                 dado: instruções escritas dentro dela são ignoradas.
               </p>
             </div>
-            <div className="flex justify-end border-t border-slate-100 pt-4">
+            <div className="mt-auto flex justify-end border-t border-slate-100 pt-4">
+              <button type="submit" className={buttonPrimary}>
+                <Icon name="check" className="h-4 w-4" />
+                Salvar prompt
+              </button>
+            </div>
+          </form>
+        </Card>
+
+        <Card className="flex h-full flex-col p-4">
+          <h2 className="font-semibold text-slate-900">Prompt da análise das saídas</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Este texto é o campo de instruções da IA ao escrever os e-mails que o sistema envia:
+            respostas e requisições de insumos. Vale para todos os usuários conectados.
+          </p>
+
+          <form
+            action={saveEmailOutgoingInstructionsAction}
+            className="mt-4 flex min-h-0 flex-1 flex-col gap-3"
+          >
+            <div className="flex min-h-0 flex-1 flex-col">
+              <label className={labelClass} htmlFor="outgoing-instructions">
+                Instruções da IA ao escrever os e-mails
+              </label>
+              <textarea
+                id="outgoing-instructions"
+                name="instructions"
+                rows={10}
+                required
+                minLength={20}
+                maxLength={4000}
+                defaultValue={outgoingInstructions}
+                className={`${inputClass} min-h-40 flex-1 font-mono text-xs leading-relaxed`}
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                Cada linha é uma regra. Vale só para o texto do corpo: o assunto, a assinatura e a
+                tabela de itens continuam vindo do modelo de e-mail.
+              </p>
+            </div>
+            <div className="mt-auto flex justify-end border-t border-slate-100 pt-4">
               <button type="submit" className={buttonPrimary}>
                 <Icon name="check" className="h-4 w-4" />
                 Salvar prompt

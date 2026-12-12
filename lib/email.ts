@@ -10,7 +10,7 @@
 
 import { aiTriageConfigs, requestAiEmailBodyChain } from "./ai-triage";
 import { getDb } from "./db";
-import { getSetting, isAiTriageEnabled, setSetting } from "./settings";
+import { emailOutgoingInstructions, getSetting, isAiTriageEnabled, setSetting } from "./settings";
 import { supplyUnitLabel, type PrintSupplyRow } from "./types";
 import type { AttachmentFile } from "./email-attachments";
 
@@ -916,6 +916,69 @@ function itemNumber(index: number): string {
  * Tabela de itens da requisição: Item, Descrição, Quantidade e, na coluna
  * Especificação/Marca, a unidade do material — o formato do e-mail de compra da DBS.
  */
+/**
+ * Larguras das colunas da tabela de itens da requisição, na proporção do e-mail
+ * de compra da DBS: Descrição com espaço para o nome do material, Item e
+ * Quantidade estreitos e Especificação/Marca com a unidade. A soma dá a largura
+ * máxima da tabela (680 px); numa área menor as colunas encolhem na proporção.
+ */
+const ITEMS_TABLE_WIDTHS = ["19%", "26.5%", "22%", "23%"];
+
+/** Aplica as larguras acima à primeira linha da tabela Item/Descrição/Quantidade/Especificação. */
+function itemsTableWidths(html: string): string {
+  return html.replace(/<table\b[\s\S]*?<\/table\s*>/gi, (table) => {
+    const row = /<tr\b[^>]*>[\s\S]*?<\/tr\s*>/i.exec(table)?.[0];
+    if (!row) return table;
+    const cells = [...row.matchAll(/<t([dh])\b([^>]*)>([\s\S]*?)<\/t\1\s*>/gi)];
+    if (cells.length !== 4) return table;
+    const labels = cells.map((cell) =>
+      (cell[3] ?? "")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase(),
+    );
+    if (
+      labels[0] !== "item" ||
+      !labels[1].startsWith("descri") ||
+      !labels[2].startsWith("quantidade") ||
+      !labels[3].startsWith("especifica")
+    ) {
+      return table;
+    }
+
+    let column = 0;
+    const sizedRow = row.replace(
+      /<t([dh])\b([^>]*)>/gi,
+      (openTag: string, tag: string, attrs: string) => {
+        const width = ITEMS_TABLE_WIDTHS[column] ?? 0;
+        column += 1;
+        // Cabeçalho em 11 px: "Especificação/Marca" fica em uma linha só na coluna.
+        const style = (/style\s*=\s*"([^"]*)"/i.exec(attrs)?.[1] ?? "")
+          .replace(/(?:^|;)\s*width\s*:[^;]*/gi, "")
+          .replace(/(?:^|;)\s*font-size\s*:[^;]*/gi, "")
+          .replace(/;{2,}/g, ";")
+          .replace(/^;|;$/g, "")
+          .trim();
+        const declarations = [
+          style,
+          "font-size:11px",
+          width ? `width:${width}` : "",
+          "word-wrap:break-word",
+        ]
+          .filter(Boolean)
+          .join(";");
+        const cleanAttrs = attrs
+          .replace(/\s*width\s*=\s*"[^"]*"/i, "")
+          .replace(/\s*style\s*=\s*"[^"]*"/i, "");
+        return `<t${tag}${cleanAttrs} width="${width}" style="${declarations}">`;
+      },
+    );
+    return table.replace(row, sizedRow);
+  });
+}
+
 function itemsListHtml(items: EmailDraftItem[]): string {
   const cell = "border:1px solid #94a3b8;padding:6px 8px;font-size:13px";
   const centered = `${cell};text-align:center;white-space:nowrap`;
@@ -924,10 +987,10 @@ function itemsListHtml(items: EmailDraftItem[]): string {
   return [
     `<table style="border-collapse:collapse;width:100%;max-width:680px">`,
     `<thead><tr>`,
-    `<th style="${head};width:56px;text-align:center">Item</th>`,
-    `<th style="${head};text-align:left">Descrição</th>`,
-    `<th style="${head};width:110px;text-align:center">Quantidade</th>`,
-    `<th style="${head};width:170px;text-align:left">Especificação/Marca</th>`,
+    `<th style="${head};width:19%;text-align:center">Item</th>`,
+    `<th style="${head};width:26.5%;text-align:left">Descrição</th>`,
+    `<th style="${head};width:22%;text-align:center">Quantidade</th>`,
+    `<th style="${head};width:23%;text-align:left">Especificação/Marca</th>`,
     `</tr></thead><tbody>`,
     items
       .map(
@@ -1074,6 +1137,8 @@ function outlookTableTag(attrs: string): string {
  * envio. Aplica-se ao corpo montado a partir do modelo e ao reescrito pela IA.
  */
 function fitItemsTable(html: string): string {
+  // A tabela de itens recebe as larguras de coluna do e-mail de compra da DBS.
+  html = itemsTableWidths(html);
   const cellPattern = /<(td|th)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
   const rowPattern = /<tr\b[^>]*>[\s\S]*?<\/tr\s*>/gi;
   const textOf = (cell: string) =>
@@ -1139,10 +1204,11 @@ function fitItemsTable(html: string): string {
 
   /** Guarda a largura escolhida na célula e a repete no atributo `width`, que o Word respeita. */
   const keepWidth = (openTag: string) => {
-    const width = /width\s*:\s*([\d.]+)\s*px/i.exec(openTag)?.[1];
+    // A largura pode vir em px (arrastada no editor) ou em % (tabela de itens).
+    const width = /width\s*:\s*([\d.]+)\s*(px|%)/i.exec(openTag);
     const tag = openTag.replace(/\swidth\s*=\s*"[^"]*"/i, "").replace(/\snowrap\b/gi, "");
     const sized = withStyle(tag, "word-wrap:break-word");
-    return width ? sized.replace(/>$/, ` width="${width}">`) : sized;
+    return width ? sized.replace(/>$/, ` width="${width[1]}${width[2]}">`) : sized;
   };
 
   return html.replace(/<table\b[\s\S]*?<\/table\s*>/gi, (table) => {
@@ -1480,7 +1546,15 @@ export async function composeEmailBody(input: EmailComposeInput): Promise<EmailC
     "Devolva apenas o HTML do corpo.",
   ].join("\n");
 
-  const answer = await requestAiEmailBodyChain(configs, INSTRUCOES_CORPO, prompt);
+  // O prompt das saídas fica em Configurações de e-mail; as regras técnicas ficam no
+  // código e vêm antes, para o texto do administrador não as substituir.
+  const systemPrompt = [
+    INSTRUCOES_CORPO,
+    "",
+    "Instruções do administrador para os e-mails de saída:",
+    emailOutgoingInstructions(),
+  ].join("\n");
+  const answer = await requestAiEmailBodyChain(configs, systemPrompt, prompt);
   const generated = answer?.html ?? null;
   const clean = generated
     ? stripRepeatedItemsHeader(stripTrailingSignature(sanitizeEmailHtml(generated)))
