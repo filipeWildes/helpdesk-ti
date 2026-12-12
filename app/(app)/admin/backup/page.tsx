@@ -343,8 +343,9 @@ export default async function BackupPage({
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-slate-900">Vercel Blob</h2>
               <p className="mt-1 text-xs text-slate-500">
-                Guarda as fotos, os prints e os vídeos anexados. O token começa com{" "}
-                <code>vercel_blob_rw_</code> e fica fora do banco.
+                Guarda as fotos, os prints e os vídeos anexados. O token de gravação{" "}
+                <code>BLOB_READ_WRITE_TOKEN</code> é injetado pela Vercel no ambiente do projeto e
+                não fica no banco nem na tela.
               </p>
             </div>
             <span
@@ -372,7 +373,7 @@ export default async function BackupPage({
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3 px-1 py-1.5">
-              <dt className="text-slate-600">Token de gravação (envio de arquivos)</dt>
+              <dt className="text-slate-600">Token de gravação (injetado pela Vercel)</dt>
               <dd className="shrink-0">
                 <span
                   className={`inline-flex h-7 min-w-24 items-center justify-center rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
@@ -418,24 +419,6 @@ export default async function BackupPage({
               <p className="mt-1 text-xs text-slate-500">
                 É o nome do Blob Store no painel da Vercel. Não é segredo e não envia
                 arquivo: serve só para conferir qual loja está conectada.
-              </p>
-            </div>
-            <div>
-              <label className={labelClass} htmlFor="blob_token">
-                Token de gravação do Vercel Blob
-              </label>
-              <input
-                id="blob_token"
-                name="blob_token"
-                type="password"
-                autoComplete="off"
-                placeholder={blob ? `Salvo: ${maskSecret(blob)}` : "vercel_blob_rw_…"}
-                className={`${inputClass} font-mono text-xs`}
-              />
-              <p className="mt-1 text-xs text-slate-500">
-                Começa com <code>vercel_blob_rw_</code>. Sem ele o envio de arquivos para a
-                nuvem não funciona. Situação:{" "}
-                {blob ? `salvo (${source.blob})` : "ainda não informado"}.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">

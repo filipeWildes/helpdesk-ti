@@ -26,6 +26,9 @@ export const WHATSAPP_APP_SECRET_SETTING = "whatsapp_app_secret";
 /** Endereço do webhook no próprio site; a Meta chama este caminho. */
 export const WHATSAPP_WEBHOOK_PATH = "/api/whatsapp/webhook";
 
+/** Chave do endereço fixo da URL de retorno de chamada (`whatsapp_callback_url`). */
+export const WHATSAPP_CALLBACK_URL_SETTING = "whatsapp_callback_url";
+
 /** Versão do Graph API usada no envio. */
 export const WHATSAPP_DEFAULT_API_VERSION = "v23.0";
 
@@ -71,6 +74,25 @@ export function setWhatsappVerifyToken(value: string): string {
   }
   setSetting(WHATSAPP_VERIFY_TOKEN_SETTING, token);
   return token;
+}
+
+/**
+ * Endereço fixo da URL de retorno de chamada, salvo pelo administrador primário.
+ * Vazio significa que a tela usa o host do acesso em curso.
+ */
+export function whatsappCallbackUrl(): string {
+  return stored(WHATSAPP_CALLBACK_URL_SETTING);
+}
+
+/** Grava o endereço fixo; vazio apaga o registro e volta ao host do acesso. */
+export function setWhatsappCallbackUrl(value: string): string {
+  const url = value.trim().replace(/\/+$/, "").slice(0, 300);
+  if (!url) {
+    getDb().prepare("DELETE FROM app_settings WHERE key = ?").run(WHATSAPP_CALLBACK_URL_SETTING);
+    return "";
+  }
+  setSetting(WHATSAPP_CALLBACK_URL_SETTING, url);
+  return url;
 }
 
 /** Cria um token aleatório quando ainda não existe nenhum; o valor fica salvo. */

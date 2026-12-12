@@ -1168,6 +1168,16 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 167 — Endereço do WhatsApp, token do Blob e testes na mesma caixa
+
+- **Token do Vercel Blob fora da tela**: o campo **Token de gravação do Vercel Blob** saiu de Administração → Banco de dados (`/admin/backup`), porque a Vercel injeta `BLOB_READ_WRITE_TOKEN` no ambiente do projeto. O quadro passou a explicar isso, o selo do token virou **injetado pela Vercel** e a ação `saveDatabaseConnectionAction` deixou de ler `blob_token`. As variáveis de ambiente continuam valendo no lugar do arquivo local.
+- **URL de retorno de chamada só para o administrador primário**: o campo passou a ser editável apenas para quem tem `users.is_primary = 1`. O primário salva um endereço fixo com **Salvar endereço** (`saveWhatsappCallbackUrlAction`, chave `whatsapp_callback_url` em `app_settings`) e volta ao host do acesso com **Usar endereço automático**; os demais administradores veem o campo desabilitado e a ação recusa a troca (`erro=callback_permissao`). O endereço precisa começar com `http(s)://` e terminar em `/api/whatsapp/webhook` (`erro=callback`, `erro=callback_caminho`).
+- **Texto técnico do endereço**: o cartão explica que é o endereço do site que a Meta “bate” quando o cliente manda mensagem: ela faz um `POST` em `/api/whatsapp/webhook` com texto, número e nome do perfil, e esse caminho grava a mensagem e a traz para a caixa de entrada.
+- **Texto técnico do token**: a ajuda do **Token de verificação** diz que a Meta manda o valor em `hub.verify_token`, que o código compara com o token salvo (ou `WHATSAPP_VERIFY_TOKEN`) e que a resposta é `200` com o `hub.challenge` quando confere, ou `403` quando não confere.
+- **Botão alinhado**: o botão **Salvar token** passou para a mesma linha do campo editável, com `flex` sobre o `input`, em vez de ficar na base do texto de ajuda.
+- **Testes na mesma caixa**: o aviso de 403 e o botão que abria o teste em outra aba saíram do cartão de endereço. Um único cartão **Testes** reúne o **Teste de verificação** e o **Teste de envio** (o botão do modal saiu do topo da página). O teste de verificação virou ação de servidor `testWhatsappWebhookAction`: faz o mesmo `GET` da Meta no endereço em uso e mostra status, tempo e texto devolvido na própria tela, com o selo **Aprovado**/**Recusado**; o link **Abrir em nova aba** continua no cartão.
+- **Teste de envio**: o modal recebeu o estado das credenciais (`ready`) e mostra um aviso quando falta o ID do número ou o token de acesso, antes de qualquer envio.
+
 ### Rodada 166 — Teste de envio do WhatsApp em modal
 
 - **Botão Teste de envio** no topo de Administração → Configurações → WhatsApp (`/admin/configuracoes/whatsapp`), ao lado do título. Ele abre um modal com os dois quadros que antes ficavam soltos na tela: **Enviar mensagem** e **Mensagens**.

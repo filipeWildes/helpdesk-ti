@@ -37,7 +37,6 @@ export async function saveDatabaseConnectionAction(formData: FormData): Promise<
   const admin = await requireAdmin();
   const url = text(formData.get("db_url"));
   const token = text(formData.get("db_token"));
-  const blob = text(formData.get("blob_token"));
   const blobUrl = text(formData.get("blob_url"));
   const blobStoreId = text(formData.get("blob_store_id"));
 
@@ -51,19 +50,17 @@ export async function saveDatabaseConnectionAction(formData: FormData): Promise<
     redirect(`${DATABASE_PATH}?erro=blob-store`);
   }
 
-  const saving = Boolean(url || token || blob || blobUrl || blobStoreId);
+  const saving = Boolean(url || token || blobUrl || blobStoreId);
   if (!saving) redirect(`${DATABASE_PATH}?ok=conexao-vazia`);
 
-  saveConnection({ url, token, blobToken: blob, blobUrl, blobStoreId });
+  saveConnection({ url, token, blobUrl, blobStoreId });
   logActivity({
     kind: "sistema",
     action: "Banco de dados",
     summary: "Credenciais da nuvem atualizadas",
     detail: `Endereço do Turso${url ? " e token" : ""}${
-      blob ? " e token do Vercel Blob" : ""
-    }${blobUrl ? " e endereço do Blob Store" : ""} salvos por ${
-      admin.name
-    }. O token não é exibido de novo na tela.`,
+      blobUrl ? " e endereço do Blob Store" : ""
+    } salvos por ${admin.name}. O token não é exibido de novo na tela.`,
     actorId: admin.id,
     actorName: admin.name,
   });

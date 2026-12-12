@@ -1,10 +1,12 @@
 import { headers } from "next/headers";
 import {
+  saveWhatsappCallbackUrlAction,
   saveWhatsappCredentialsAction,
   saveWhatsappIntakeInstructionsAction,
   saveWhatsappVerifyTokenAction,
+  testWhatsappWebhookAction,
 } from "@/lib/actions";
-import { requireAdmin } from "@/lib/auth";
+import { isPrimaryAdmin, requireAdmin } from "@/lib/auth";
 import { WHATSAPP_INBOX_PATH } from "@/lib/routes";
 import { whatsappIntakeInstructions } from "@/lib/settings";
 import {
@@ -12,6 +14,7 @@ import {
   ensureWhatsappVerifyToken,
   listWhatsappMessages,
   maskSecret,
+  whatsappCallbackUrl,
   whatsappCredentials,
   whatsappMessageCount,
   whatsappVerifyToken,
@@ -33,20 +36,24 @@ import { WhatsappSendTestModal } from "@/components/whatsapp-send-test-modal";
  * Meta chama, o token da verificação, as credenciais do envio e as mensagens
  * recebidas e enviadas.
  *
- * O endereço é do próprio site (`/api/whatsapp/webhook`); a Meta só o chama
- * depois de verificá-lo com o token salvo aqui.
+ * O endereço é do próprio site (`/api/whatsapp/webhook`). Sem ele fixado pelo
+ * administrador primário, o sistema usa o host do acesso em curso.
  */
 export default async function WhatsappSettingsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const params = await searchParams;
   const read = (key: string): string => (typeof params[key] === "string" ? params[key] : "");
   const ok = read("ok");
   const erro = read("erro");
   const motivo = read("motivo");
+  const verificacao = read("verificacao");
+  const verStatus = read("status");
+  const verMs = read("ms");
+  const verResposta = read("resposta");
 
   // O token é criado na primeira abertura, para o endereço já funcionar na Meta.
   ensureWhatsappVerifyToken();
@@ -56,13 +63,16 @@ export default async function WhatsappSettingsPage({
   const messages = listWhatsappMessages(20);
   const total = whatsappMessageCount();
   const instructions = whatsappIntakeInstructions();
+  const primary = isPrimaryAdmin(admin);
 
-  // Origem pública da tela: atrás de proxy/túnel, o host interno não serve.
+  // Endereço automático: o host do acesso, que atrás de proxy/túnel não é o interno.
   const store = await headers();
   const host = store.get("x-forwarded-host") ?? store.get("host") ?? "127.0.0.1:3001";
   const local = host.startsWith("127.0.0.1") || host.startsWith("localhost");
   const proto = store.get("x-forwarded-proto") ?? (local ? "http" : "https");
-  const callbackUrl = `${proto}://${host}${WHATSAPP_WEBHOOK_PATH}`;
+  const detected = `${proto}://${host}${WHATSAPP_WEBHOOK_PATH}`;
+  const fixed = whatsappCallbackUrl();
+  const callbackUrl = fixed || detected;
 
   // O mesmo pedido que a Meta faz na verificação, para abrir no navegador.
   const testUrl = `${callbackUrl}?hub.mode=subscribe&hub.verify_token=${encodeURIComponent(
@@ -72,6 +82,9 @@ export default async function WhatsappSettingsPage({
   const errorText: Record<string, string> = {
     instrucoes: "O prompt precisa ter pelo menos 20 caracteres; nada foi alterado.",
     token: "O token precisa ter de 6 a 120 caracteres; nada foi alterado.",
+    callback: "Informe o endereço completo, começando com https://; nada foi alterado.",
+    callback_caminho: `O endereço precisa terminar com ${WHATSAPP_WEBHOOK_PATH}; nada foi alterado.`,
+    callback_permissao: "Somente o administrador primário altera a URL de retorno de chamada.",
     numero_id: "O ID do número deve ter só dígitos; nada foi alterado.",
     token_acesso: "O token de acesso tem menos de 20 caracteres; nada foi alterado.",
     segredo: "A chave secreta do app tem menos de 16 caracteres; nada foi alterado.",
@@ -83,20 +96,16 @@ export default async function WhatsappSettingsPage({
       <PageHeader
         title="Configurações do WhatsApp"
         subtitle="Endereço de retorno de chamada (webhook), credenciais e mensagens usados pela Meta para integrar o WhatsApp ao sistema."
-        action={
-          <WhatsappSendTestModal
-            messages={messages}
-            total={total}
-            ok={ok}
-            erro={erro}
-            motivo={motivo}
-            defaultOpen={read("teste") === "1"}
-          />
-        }
       />
 
       {ok === "token" ? (
         <div className="alert-inline alert-inline-success">Token de verificação salvo.</div>
+      ) : null}
+
+      {ok === "callback" ? (
+        <div className="alert-inline alert-inline-success">
+          URL de retorno de chamada salva. Cole o mesmo endereço no painel da Meta.
+        </div>
       ) : null}
 
       {ok === "credenciais" ? (
@@ -118,9 +127,10 @@ export default async function WhatsappSettingsPage({
           <div>
             <h2 className="font-semibold text-slate-900">Endereço de retorno de chamada</h2>
             <p className="mt-1 text-xs text-slate-500">
-              É um endereço do próprio site, que já responde à verificação e recebe as mensagens.
-              Ele não vem pronto da Meta: ela só passa a chamar este caminho depois de verificar o
-              token abaixo.
+              É o endereço do site que a Meta “bate” quando um cliente manda mensagem para o
+              número. Ela faz um <code>POST</code> em <code>{WHATSAPP_WEBHOOK_PATH}</code> com o
+              texto, o número e o nome do perfil; esse caminho grava a mensagem e a traz para a
+              caixa de entrada. Sem este endereço salvo no painel da Meta, nada chega ao sistema.
             </p>
           </div>
           <span
@@ -138,69 +148,90 @@ export default async function WhatsappSettingsPage({
           <label className={labelClass} htmlFor="whatsapp-callback-url">
             URL de retorno de chamada (Callback URL)
           </label>
-          <input
-            id="whatsapp-callback-url"
-            readOnly
-            value={callbackUrl}
-            className={`${inputClass} font-mono text-xs`}
-          />
-          <p className="mt-1 text-xs text-slate-500">
-            No painel da Meta, em WhatsApp → Configuração da API, cole este endereço no campo
-            <strong> URL de retorno de chamada</strong> e o token abaixo em
+          {primary ? (
+            <form action={saveWhatsappCallbackUrlAction} className="flex flex-wrap items-start gap-2">
+              <input
+                id="whatsapp-callback-url"
+                name="callback_url"
+                defaultValue={fixed}
+                placeholder={detected}
+                autoComplete="off"
+                spellCheck={false}
+                className={`${inputClass} min-w-56 flex-1 font-mono text-xs`}
+              />
+              <button type="submit" className={buttonPrimary}>
+                <Icon name="check" className="h-4 w-4" />
+                Salvar endereço
+              </button>
+            </form>
+          ) : (
+            <input
+              id="whatsapp-callback-url"
+              value={callbackUrl}
+              readOnly
+              disabled
+              aria-describedby="whatsapp-callback-help"
+              className={`${inputClass} cursor-not-allowed bg-slate-100 font-mono text-xs text-slate-500`}
+            />
+          )}
+          <p id="whatsapp-callback-help" className="mt-1 text-xs text-slate-500">
+            {primary ? (
+              <>
+                Em branco, vale o host do acesso em curso. O endereço fixo evita recadastrar o
+                webhook quando o domínio muda; precisa terminar com{" "}
+                <code>{WHATSAPP_WEBHOOK_PATH}</code>.{" "}
+              </>
+            ) : (
+              <>Somente o administrador primário altera este endereço. </>
+            )}
+            Em uso agora: <span className="break-all font-mono">{callbackUrl}</span>.
+          </p>
+          {primary && fixed ? (
+            <form action={saveWhatsappCallbackUrlAction} className="mt-2">
+              <input type="hidden" name="callback_url" value="" />
+              <button type="submit" className={buttonSecondary}>
+                <Icon name="seta" className="h-4 w-4" />
+                Usar endereço automático
+              </button>
+            </form>
+          ) : null}
+          <p className="mt-2 text-xs text-slate-500">
+            No painel da Meta, em WhatsApp → Configuração da API → Webhook, cole este endereço no
+            campo <strong>URL de retorno de chamada</strong> e o token abaixo em
             <strong> Verificar token</strong>.
           </p>
         </div>
 
-        <form
-          action={saveWhatsappVerifyTokenAction}
-          className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-4"
-        >
-          <div className="min-w-64 flex-1">
+        <form action={saveWhatsappVerifyTokenAction} className="mt-4 border-t border-slate-100 pt-4">
+          <div className="max-w-3xl">
             <label className={labelClass} htmlFor="whatsapp-verify-token">
               Token de verificação
             </label>
-            <input
-              id="whatsapp-verify-token"
-              name="verify_token"
-              defaultValue={token}
-              minLength={6}
-              maxLength={120}
-              autoComplete="off"
-              spellCheck={false}
-              className={`${inputClass} font-mono`}
-            />
+            <div className="flex flex-wrap items-start gap-2">
+              <input
+                id="whatsapp-verify-token"
+                name="verify_token"
+                defaultValue={token}
+                minLength={6}
+                maxLength={120}
+                autoComplete="off"
+                spellCheck={false}
+                className={`${inputClass} min-w-56 flex-1 font-mono`}
+              />
+              <button type="submit" className={buttonPrimary}>
+                <Icon name="check" className="h-4 w-4" />
+                Salvar token
+              </button>
+            </div>
             <p className="mt-1 text-xs text-slate-500">
-              A Meta envia este valor ao abrir a URL; se ele não conferir, a verificação é recusada.
-              O valor pode vir daqui ou da variável <code>WHATSAPP_VERIFY_TOKEN</code> do ambiente —
-              os dois são aceitos.
+              A Meta manda este valor em <code>hub.verify_token</code> na verificação do webhook. O
+              código compara o valor recebido com o token salvo (aqui ou em{" "}
+              <code>WHATSAPP_VERIFY_TOKEN</code>): se for igual, responde <code>200</code> com o
+              <code> hub.challenge</code>; se não, responde <code>403</code> e o webhook não é
+              ativado.
             </p>
           </div>
-          <button type="submit" className={buttonPrimary}>
-            <Icon name="check" className="h-4 w-4" />
-            Salvar token
-          </button>
         </form>
-
-        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p className="text-xs font-semibold text-slate-700">
-            Se a Meta mostrar 403 Forbidden na verificação
-          </p>
-          <p className="mt-1 text-xs text-slate-600">
-            O token digitado no painel da Meta está diferente do token salvo aqui. Copie o valor do
-            campo acima, cole em <strong>Verificar token</strong> e clique em verificar de novo.
-            Você pode conferir o endereço antes, abrindo o teste abaixo: se a página mostrar{" "}
-            <strong>12345</strong>, o endereço está certo e o que falta é igualar o token na Meta.
-          </p>
-          <a
-            href={testUrl}
-            target="_blank"
-            rel="noreferrer"
-            className={`${buttonSecondary} mt-2`}
-          >
-            <Icon name="seta" className="h-4 w-4" />
-            Abrir teste de verificação
-          </a>
-        </div>
       </Card>
 
       <Card className="mt-3 p-4">
@@ -350,6 +381,98 @@ export default async function WhatsappSettingsPage({
         </form>
       </Card>
 
+      <Card className="mt-3 p-4">
+        <h2 className="font-semibold text-slate-900">Testes</h2>
+        <p className="mt-1 text-xs text-slate-500">
+          Confira o caminho da Meta de ponta a ponta: a verificação do endereço (<code>GET</code>)
+          e o envio de uma mensagem (<code>POST</code> pela Cloud API). Os dois usam os dados
+          salvos nesta página.
+        </p>
+
+        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+          <section className="rounded-xl border border-slate-200 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h3 className="font-semibold text-slate-900">Teste de verificação</h3>
+              {verificacao === "ok" ? (
+                <span className={`${cellTag} bg-emerald-50 text-emerald-700 ring-emerald-200`}>
+                  Aprovado
+                </span>
+              ) : verificacao === "erro" ? (
+                <span className={`${cellTag} bg-rose-50 text-rose-700 ring-rose-200`}>
+                  Recusado
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Faz a mesma requisição que a Meta faz ao salvar o webhook: <code>GET</code> no
+              endereço com <code>hub.mode=subscribe</code>, o token salvo em{" "}
+              <code>hub.verify_token</code> e <code>hub.challenge=12345</code>. A resposta certa é{" "}
+              <strong>200</strong> com o texto <strong>12345</strong>.
+            </p>
+
+            {verificacao === "ok" ? (
+              <div className="alert-inline alert-inline-success mt-3">
+                Resposta {verStatus || "200"} em {verMs || "—"} ms
+                {verResposta ? `, com o texto “${verResposta}”` : ""}. O endereço e o token estão
+                certos.
+              </div>
+            ) : null}
+
+            {verificacao === "erro" ? (
+              <div className="alert-inline alert-inline-error mt-3">
+                {motivo || "A requisição não passou."}
+                {verStatus ? ` Status ${verStatus}.` : ""} Confira se o token acima é o mesmo do
+                painel da Meta e se o endereço abre de fora da sua máquina.
+              </div>
+            ) : null}
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <form action={testWhatsappWebhookAction}>
+                <button type="submit" className={buttonPrimary}>
+                  <Icon name="check" className="h-4 w-4" />
+                  Rodar teste
+                </button>
+              </form>
+              <a href={testUrl} target="_blank" rel="noreferrer" className={buttonSecondary}>
+                <Icon name="seta" className="h-4 w-4" />
+                Abrir em nova aba
+              </a>
+            </div>
+            <p className="mt-2 break-all font-mono text-[11px] text-slate-400">{callbackUrl}</p>
+          </section>
+
+          <section className="rounded-xl border border-slate-200 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h3 className="font-semibold text-slate-900">Teste de envio</h3>
+              <span
+                className={`${cellTag} ${
+                  ready
+                    ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                    : "bg-amber-50 text-amber-700 ring-amber-200"
+                }`}
+              >
+                {ready ? "Pronto para enviar" : "Falta credencial"}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Abre a janela com o envio de texto livre pela Cloud API e a lista das mensagens
+              recebidas e enviadas. Cada linha tem o botão <strong>Reenviar</strong>, que manda o
+              mesmo texto para o mesmo número.
+            </p>
+            <div className="mt-3">
+              <WhatsappSendTestModal
+                messages={messages}
+                total={total}
+                ok={ok}
+                erro={erro}
+                motivo={motivo}
+                ready={ready}
+                defaultOpen={read("teste") === "1"}
+              />
+            </div>
+          </section>
+        </div>
+      </Card>
     </>
   );
 }

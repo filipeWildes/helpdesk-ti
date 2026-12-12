@@ -20,6 +20,7 @@ export function WhatsappSendTestModal({
   ok,
   erro,
   motivo,
+  ready,
   defaultOpen,
 }: {
   messages: WhatsappMessage[];
@@ -27,6 +28,7 @@ export function WhatsappSendTestModal({
   ok: string;
   erro: string;
   motivo: string;
+  ready: boolean;
   defaultOpen: boolean;
 }) {
   const feedback =
@@ -64,6 +66,13 @@ export function WhatsappSendTestModal({
     >
       <div className="space-y-5">
         {feedback}
+
+        {ready ? null : (
+          <div className="alert-inline alert-inline-warning">
+            Falta o ID do número ou o token de acesso. Salve as credenciais na página antes de
+            enviar.
+          </div>
+        )}
 
         <section className="rounded-xl border border-slate-200 p-4">
           <h3 className="font-semibold text-slate-900">Enviar mensagem</h3>

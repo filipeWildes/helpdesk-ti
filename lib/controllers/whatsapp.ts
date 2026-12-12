@@ -6,18 +6,34 @@
  * Camada Controller — ver ARQUITETURA.md.
  */
 
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { logActivity } from "../activity";
-import { requireAdmin } from "../auth";
+import { isPrimaryAdmin, requireAdmin } from "../auth";
 import { WHATSAPP_INBOX_PATH, WHATSAPP_SETTINGS_PATH } from "../routes";
 import { setWhatsappIntakeInstructions } from "../settings";
 import {
+  WHATSAPP_WEBHOOK_PATH,
   getWhatsappMessage,
   saveWhatsappCredentials,
   sendWhatsappText,
+  setWhatsappCallbackUrl,
   setWhatsappVerifyToken,
+  whatsappCallbackUrl,
+  whatsappVerifyToken,
 } from "../whatsapp";
+
+/** Endereço do webhook em uso: o fixo salvou pela tela ou o host do acesso atual. */
+async function currentCallbackUrl(): Promise<string> {
+  const fixed = whatsappCallbackUrl();
+  if (fixed) return fixed;
+  const store = await headers();
+  const host = store.get("x-forwarded-host") ?? store.get("host") ?? "127.0.0.1:3001";
+  const local = host.startsWith("127.0.0.1") || host.startsWith("localhost");
+  const proto = store.get("x-forwarded-proto") ?? (local ? "http" : "https");
+  return `${proto}://${host}${WHATSAPP_WEBHOOK_PATH}`;
+}
 
 /** Salva o token que a Meta envia na verificação da URL de retorno de chamada. */
 export async function saveWhatsappVerifyTokenAction(formData: FormData): Promise<void> {
@@ -40,6 +56,85 @@ export async function saveWhatsappVerifyTokenAction(formData: FormData): Promise
 
   revalidatePath(WHATSAPP_SETTINGS_PATH);
   redirect(`${WHATSAPP_SETTINGS_PATH}?ok=token`);
+}
+
+/**
+ * Salva o endereço fixo da URL de retorno de chamada. Só o administrador primário
+ * altera; os demais administradores veem o endereço em leitura.
+ */
+export async function saveWhatsappCallbackUrlAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  if (!isPrimaryAdmin(admin)) {
+    redirect(`${WHATSAPP_SETTINGS_PATH}?erro=callback_permissao`);
+  }
+
+  const url = String(formData.get("callback_url") ?? "").trim().replace(/\/+$/, "");
+  if (url && !/^https?:\/\/[^\s]+$/i.test(url)) {
+    redirect(`${WHATSAPP_SETTINGS_PATH}?erro=callback`);
+  }
+  if (url && !url.endsWith(WHATSAPP_WEBHOOK_PATH)) {
+    redirect(`${WHATSAPP_SETTINGS_PATH}?erro=callback_caminho`);
+  }
+
+  setWhatsappCallbackUrl(url);
+  logActivity({
+    kind: "sistema",
+    action: "Configuração",
+    summary: url ? "URL de retorno de chamada do WhatsApp fixada" : "URL de retorno de chamada do WhatsApp liberada",
+    detail: url
+      ? `O administrador primário ${admin.name} fixou o endereço do webhook do WhatsApp.`
+      : `O administrador primário ${admin.name} voltou a usar o endereço automático do webhook do WhatsApp.`,
+    actorId: admin.id,
+    actorName: admin.name,
+  });
+
+  revalidatePath(WHATSAPP_SETTINGS_PATH);
+  redirect(`${WHATSAPP_SETTINGS_PATH}?ok=callback`);
+}
+
+/**
+ * Faz a mesma requisição GET que a Meta faz ao salvar o webhook e mostra o
+ * resultado na própria tela: status, corpo e tempo de resposta.
+ */
+export async function testWhatsappWebhookAction(): Promise<void> {
+  await requireAdmin();
+  const base = await currentCallbackUrl();
+  const target = `${base}?hub.mode=subscribe&hub.verify_token=${encodeURIComponent(
+    whatsappVerifyToken(),
+  )}&hub.challenge=12345`;
+  const started = Date.now();
+  const params = new URLSearchParams();
+
+  try {
+    const response = await fetch(target, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+    const body = (await response.text()).trim().slice(0, 40);
+    params.set("verificacao", response.ok ? "ok" : "erro");
+    params.set("status", String(response.status));
+    params.set("ms", String(Date.now() - started));
+    if (body) params.set("resposta", body);
+    if (!response.ok) {
+      params.set(
+        "motivo",
+        response.status === 403
+          ? "A requisição voltou 403: o token enviado não confere com o salvo."
+          : `A requisição voltou ${response.status}.`,
+      );
+    }
+  } catch (error) {
+    params.set("verificacao", "erro");
+    params.set(
+      "motivo",
+      `Não foi possível chamar o endereço: ${
+        error instanceof Error ? error.message : "falha desconhecida"
+      }.`,
+    );
+  }
+
+  revalidatePath(WHATSAPP_SETTINGS_PATH);
+  redirect(`${WHATSAPP_SETTINGS_PATH}?${params.toString()}`);
 }
 
 /**
