@@ -234,7 +234,9 @@ export default async function AiSettingsPage({
 
       <div className="grid items-stretch gap-3 lg:grid-cols-2">
         <ServiceStatus
-          description="Resumo da análise por inteligência artificial e a situação de cada provedor. Teste cada I.A. sozinha e desative sem apagar a chave."
+          className="h-full p-4"
+          layout="stacked"
+          description="Resumo da análise por inteligência artificial: se ela está ligada, qual I.A. atende, quantas configurações de API existem e quantas I.As estão prontas."
           items={[
             {
               name: "Análise por IA",
@@ -269,13 +271,92 @@ export default async function AiSettingsPage({
               status: `${readyServices} de ${services.length}`,
               tone: readyServices ? "ok" : "warn",
             },
-            ...providerItems,
           ]}
+        />
+
+        <ServiceStatus
+          title="Status das I.A."
+          className="h-full p-4"
+          layout="stacked"
+          description="Situação de cada provedor de I.A. Teste cada uma sozinha e desative sem apagar a chave."
+          items={providerItems}
           note="Sem nenhuma I.A. disponível, a abertura dos chamados segue apenas pelas regras locais."
         />
 
         <Card className="h-full p-4">
           <MicrosoftAccountFields adminId={admin.id} />
+        </Card>
+
+        <Card className="h-full p-4">
+          <div>
+            <h2 className="font-semibold text-slate-900">Análise por I.A.</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Prioridade das I.As em cada serviço. A primeira disponível analisa; se ela falhar, a
+              seguinte assume e, no fim, as regras locais fazem a análise sem IA.
+            </p>
+          </div>
+
+          <form action={setAiProvidersAction} className="mt-3 space-y-2">
+            {taskProviders.map(({ task, priority, timeouts }) => (
+              <fieldset
+                key={task.value}
+                className="rounded-lg border border-slate-200 px-2.5 pb-2 pt-1"
+              >
+                <legend className="px-1 text-xs font-semibold text-slate-800">
+                  {task.label}
+                </legend>
+                <p className="text-[11px] leading-4 text-slate-500">{task.note}</p>
+                <div className="mt-1.5 space-y-1.5">
+                  {[0, 1, 2].map((index) => (
+                    <div key={index} data-ai-option className="flex items-center gap-1.5">
+                      <span className="w-6 shrink-0 text-[11px] font-semibold text-slate-500">
+                        {index + 1}ª
+                      </span>
+                      <select
+                        name={`provider_${index + 1}_${task.value}`}
+                        defaultValue={priority[index] ?? ""}
+                        aria-label={`${index + 1}ª opção de ${task.label}`}
+                        className={`${inputClass} min-w-0 flex-1 px-2 py-1 text-xs`}
+                      >
+                        <option value="">
+                          {index === 0 ? "Automático (chave em uso)" : "Nenhuma"}
+                        </option>
+                        {providerStatuses.map((provider) => (
+                          <option key={provider.value} value={provider.value}>
+                            {provider.label}
+                            {provider.ready ? "" : " — indisponível"}
+                          </option>
+                        ))}
+                      </select>
+                      <AiTimeoutInput
+                        name={`timeout_${index + 1}_${task.value}`}
+                        defaultValue={timeouts[index]}
+                        min={AI_PROVIDER_TIMEOUT_MIN}
+                        max={AI_PROVIDER_TIMEOUT_MAX}
+                        label={`Tempo de espera da ${index + 1}ª opção de ${task.label}`}
+                        disabledInitially={index > 0 && !priority[index]}
+                        disableWhenEmpty={index > 0}
+                      />
+                      <span className="shrink-0 text-[11px] text-slate-500">s</span>
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="min-w-0 text-[11px] text-slate-500">
+                Tempo de espera de cada I.A. antes de passar para a próxima (padrão: 30 segundos).
+              </p>
+              <button type="submit" className={buttonPrimary}>
+                <Icon name="check" className="h-4 w-4" />
+                Salvar prioridades
+              </button>
+            </div>
+          </form>
+          <p className="mt-2 text-[11px] text-slate-500">
+            A primeira opção vazia deixa o serviço em “Automático”, usando a chave em uso. A
+            prioridade vale para as próximas análises; os chamados já abertos não mudam.
+          </p>
         </Card>
 
 
@@ -425,76 +506,6 @@ export default async function AiSettingsPage({
               Google Gemini e as demais chaves usam OpenAI (ou o gateway indicado em{" "}
               <code className="font-mono">AI_BASE_URL</code>).
             </p>
-        </Card>
-
-        <Card className="p-4 lg:col-span-2">
-          <div>
-            <h2 className="font-semibold text-slate-900">Análise por I.A.</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Prioridade das I.As em cada serviço. A primeira disponível analisa; se ela falhar, a
-              seguinte assume e, no fim, as regras locais fazem a análise sem IA.
-            </p>
-          </div>
-
-          <form action={setAiProvidersAction} className="mt-4 space-y-3">
-            {taskProviders.map(({ task, priority, timeouts }) => (
-              <div key={task.value} className="rounded-lg border border-slate-200 px-3 py-3">
-                <p className="text-sm font-semibold text-slate-800">{task.label}</p>
-                <p className="mt-0.5 text-xs text-slate-500">{task.note}</p>
-                <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                  {[0, 1, 2].map((index) => (
-                    <div key={index} data-ai-option className="block">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        {index + 1}ª opção
-                      </span>
-                      <select
-                        name={`provider_${index + 1}_${task.value}`}
-                        defaultValue={priority[index] ?? ""}
-                        aria-label={`${index + 1}ª opção de ${task.label}`}
-                        className={`${inputClass} mt-1 py-1.5 text-xs`}
-                      >
-                        <option value="">
-                          {index === 0 ? "Automático (chave em uso)" : "Nenhuma"}
-                        </option>
-                        {providerStatuses.map((provider) => (
-                          <option key={provider.value} value={provider.value}>
-                            {provider.label}
-                            {provider.ready ? "" : " — indisponível"}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="mt-1 flex items-center gap-1.5">
-                        <AiTimeoutInput
-                          name={`timeout_${index + 1}_${task.value}`}
-                          defaultValue={timeouts[index]}
-                          min={AI_PROVIDER_TIMEOUT_MIN}
-                          max={AI_PROVIDER_TIMEOUT_MAX}
-                          label={`Tempo de espera da ${index + 1}ª opção de ${task.label}`}
-                          disabledInitially={index > 0 && !priority[index]}
-                          disableWhenEmpty={index > 0}
-                        />
-                        <span className="shrink-0 text-[11px] text-slate-500">segundos</span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-2 text-xs text-slate-500">
-                  Tempo de espera de cada I.A. antes de passar para a próxima (padrão: 30
-                  segundos).
-                </p>
-              </div>
-            ))}
-            <div className="flex justify-end">
-              <button type="submit" className={buttonPrimary}>
-                <Icon name="check" className="h-4 w-4" />
-                Salvar prioridades
-              </button>
-            </div>
-          </form>
-          <p className="mt-2 text-xs text-slate-500">
-            A primeira opção vazia deixa o serviço em “Automático”, usando a chave em uso. A
-            prioridade vale para as próximas análises; os chamados já abertos não mudam.
-          </p>
         </Card>
 
         <Card className="p-4 lg:col-span-2">

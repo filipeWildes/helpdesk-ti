@@ -401,17 +401,6 @@ export default async function BackupPage({
             </div>
             <div className="flex items-center justify-between gap-3 px-1 py-1.5">
               <dt className="text-slate-600">Token de gravação (injetado pela Vercel)</dt>
-              <dd className="shrink-0">
-                <span
-                  className={`inline-flex h-7 min-w-24 items-center justify-center rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
-                    blob
-                      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                      : "bg-amber-50 text-amber-700 ring-amber-200"
-                  }`}
-                >
-                  {blob ? "Configurado" : "Pendente"}
-                </span>
-              </dd>
             </div>
           </dl>
 

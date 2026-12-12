@@ -1168,6 +1168,40 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 186 — Quadro Status das I.A. ao lado do Status do serviço
+
+- Em Administração → Configurações → I.A., as quatro linhas dos provedores (**Microsoft 365 Copilot**, **Google Gemini**, **OpenAI** e **Anthropic**) saíram do quadro **Status do serviço** e passaram para um quadro novo, **Status das I.A.**, na mesma linha, ao lado dele.
+- O **Status do serviço** ficou com quatro linhas: **Análise por IA**, **I.A. em uso**, **Configurações de API** e **I.As disponíveis**. O aviso “Sem nenhuma I.A. disponível…” passou para o **Status das I.A.**
+- Os dois quadros ficaram com a mesma largura (metade da tela). Para o texto caber, as linhas passaram a mostrar o nome e o selo na primeira linha, a descrição embaixo e os botões à direita, abaixo da descrição.
+- `components/service-status.tsx` ganhou as props opcionais `title` (`Status do serviço` por padrão) e `layout` (`table` ou `stacked`); as outras telas continuam com a tabela de quatro colunas.
+
+### Rodada 185 — Vercel Blob sem o selo do token
+
+- No cartão **Vercel Blob** de Administração → Banco de dados (`/admin/backup`), a linha **Token de gravação (injetado pela Vercel)** ficou só com o nome. Saiu o selo **Configurado**/**Pendente** que ficava ao lado.
+- A situação continua no selo do topo do cartão, que já olha o mesmo token.
+
+### Rodada 184 — Status do serviço do WhatsApp sem a contagem de mensagens
+
+- No **Status do serviço** de Administração → Configurações → WhatsApp, a linha **Mensagens guardadas** saiu. A lista ficou com três linhas: **Endereço de retorno de chamada**, **Token de verificação** e **Credenciais do envio**.
+- A descrição do quadro deixou de citar as mensagens guardadas, e a contagem deixou de ser lida na página.
+
+### Rodada 183 — Teste de envio do WhatsApp em modal
+
+- No cartão **Credenciais do envio** (Administração → Configurações → WhatsApp), o quadro **Enviar mensagem** saiu da página e passou para uma janela modal, aberta pelo botão **Teste de envio** no fim do cartão.
+- A janela tem os campos **Número** e **Mensagem**, com **Cancelar** e **Enviar**, e fecha no X, no Cancelar e no Esc. O resultado do envio volta para o cartão: **Mensagem enviada pela Cloud API** ou o motivo da recusa da Meta, com o lembrete da janela de 24 horas.
+- Sem o ID do número ou o token de acesso, o cartão mostra o aviso **Falta o ID do número ou o token de acesso** e o botão **Enviar** fica desativado.
+
+### Rodada 182 — Teste de verificação sem o botão de nova aba
+
+- No cartão **Endereço de retorno de chamada** (Administração → Configurações → WhatsApp), o botão **Abrir em nova aba** saiu do bloco **Teste de verificação**. Ficou só o botão **Rodar teste**, que faz o `GET` e mostra o resultado na própria tela.
+- O endereço completo do webhook continua impresso abaixo dos botões; o link montado com o token deixou de ser gerado.
+
+### Rodada 181 — Análise por I.A. compacta ao lado da Conta Microsoft
+
+- O quadro **Análise por I.A.** ficou mais estreito e subiu para o lado do quadro **Conta Microsoft**, na mesma linha. O **Status do serviço** passou a ocupar a largura toda, no topo.
+- Em cada serviço (**Chamados**, **E-mails** e **Chats do Teams**), as três opções agora ficam uma abaixo da outra, com os campos curtos: a posição (**1ª**, **2ª**, **3ª**), o seletor de I.A., o tempo de espera e **s**. Antes eram três colunas largas com o campo de segundos embaixo.
+- O tempo de espera continua salvo por serviço e por opção (1 a 120 segundos), com o mesmo envio do formulário.
+
 ### Rodada 180 — Status do serviço no topo de todas as telas
 
 - Em **Banco de dados** (`/admin/backup`), o quadro **Status do serviço** saiu do meio da página e passou para o topo, logo depois dos avisos e antes do cartão **Conteúdo do banco atual**.

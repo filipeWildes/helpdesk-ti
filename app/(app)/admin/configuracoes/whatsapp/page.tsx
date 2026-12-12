@@ -15,7 +15,6 @@ import {
   maskSecret,
   whatsappCallbackUrl,
   whatsappCredentials,
-  whatsappMessageCount,
   whatsappVerifyToken,
 } from "@/lib/whatsapp";
 import {
@@ -63,7 +62,6 @@ export default async function WhatsappSettingsPage({
   const token = whatsappVerifyToken();
   const credentials = whatsappCredentials();
   const ready = Boolean(credentials.phoneNumberId && credentials.accessToken);
-  const total = whatsappMessageCount();
   const instructions = whatsappIntakeInstructions();
   const primary = isPrimaryAdmin(admin);
 
@@ -75,11 +73,6 @@ export default async function WhatsappSettingsPage({
   const detected = `${proto}://${host}${WHATSAPP_WEBHOOK_PATH}`;
   const fixed = whatsappCallbackUrl();
   const callbackUrl = fixed || detected;
-
-  // O mesmo pedido que a Meta faz na verificação, para abrir no navegador.
-  const testUrl = `${callbackUrl}?hub.mode=subscribe&hub.verify_token=${encodeURIComponent(
-    token,
-  )}&hub.challenge=12345`;
 
   const errorText: Record<string, string> = {
     instrucoes: "O prompt precisa ter pelo menos 20 caracteres; nada foi alterado.",
@@ -124,7 +117,7 @@ export default async function WhatsappSettingsPage({
 
       <ServiceStatus
         className="mb-3 p-4"
-        description="Resumo da integração com o WhatsApp: o endereço que a Meta chama, o token da verificação, as credenciais do envio e as mensagens guardadas."
+        description="Resumo da integração com o WhatsApp: o endereço que a Meta chama, o token da verificação e as credenciais do envio."
         items={[
           {
             name: "Endereço de retorno de chamada",
@@ -143,12 +136,6 @@ export default async function WhatsappSettingsPage({
             description: "ID do número e token de acesso da Cloud API.",
             status: ready ? "Prontas" : "Faltam",
             tone: ready ? "ok" : "warn",
-          },
-          {
-            name: "Mensagens guardadas",
-            description: "Mensagens recebidas e enviadas guardadas no banco.",
-            status: String(total),
-            tone: "ok",
           },
         ]}
         note="A Meta só entrega mensagens com o endereço e o token cadastrados no painel dela. O envio exige o ID do número e o token de acesso."
@@ -313,10 +300,6 @@ export default async function WhatsappSettingsPage({
                   Rodar teste
                 </button>
               </form>
-              <a href={testUrl} target="_blank" rel="noreferrer" className={buttonSecondary}>
-                <Icon name="seta" className="h-4 w-4" />
-                Abrir em nova aba
-              </a>
             </div>
             <p className="mt-2 break-all font-mono text-[11px] text-slate-400">{callbackUrl}</p>
           </section>
@@ -437,18 +420,7 @@ export default async function WhatsappSettingsPage({
                 {ready ? "Pronto para enviar" : "Falta credencial"}
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
-              Envio de texto livre pela Cloud API com os dados acima. A Meta aceita texto livre até
-              24 horas depois da última mensagem do cliente.
-            </p>
-            <div className="mt-3">
-              <WhatsappSendTest
-                ok={ok}
-                erro={erro}
-                motivo={motivo}
-                ready={ready}
-              />
-            </div>
+            <WhatsappSendTest ok={ok} erro={erro} motivo={motivo} ready={ready} />
           </section>
         </Card>
       </div>
