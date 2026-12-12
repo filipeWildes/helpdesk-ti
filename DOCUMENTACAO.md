@@ -1168,6 +1168,43 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 172 — Selo do Vercel Blob segue o token de gravação
+
+- **Selo do topo**: no cartão **Vercel Blob** de Administração → Banco de dados (`/admin/backup`), o selo **Configurado**/**Não configurado** passou a olhar só o token de gravação (`blobConfigured = Boolean(blob)`). Antes exigia também o endereço do Blob Store ou o identificador `store_…`, e na Vercel aparecia **Não configurado** mesmo com `BLOB_READ_WRITE_TOKEN` injetado.
+- Endereço e identificador do Blob Store continuam na tela só para conferência; o envio de arquivo usa apenas o token.
+
+### Rodada 171 — Status do serviço em lista com colunas
+
+- **Quadro em lista**: o cartão **Status do serviço** passou a ser uma tabela com as colunas **Nome**, **Descrição do serviço**, **Status** e **Ações**. Cada linha é um serviço; o selo de situação usa `cellTag`, e a coluna **Ações** mostra o botão quando existe ou um traço.
+- **I.A.**: análise por IA, I.A. em uso, chaves de API e I.As disponíveis; sem ação.
+- **E-mail**: Microsoft Graph (com o botão **Configurar**, que abre Configurações → I.A.), remetente, modelos de e-mail e intervalo de análise.
+- **Teams**: conta Microsoft (com **Configurar**), Microsoft Graph, intervalo de análise e última leitura.
+- **WhatsApp**: endereço de retorno de chamada, token de verificação, credenciais do envio e mensagens guardadas (com **Abrir caixa de entrada**).
+- **Banco de dados**: Turso (com **Ver conexão**, que desce até o quadro da conexão) e Vercel Blob.
+- O componente `ServiceStatus` recebe `items` (nome, descrição, status, tom e ação opcional) e `note`; o selo geral do topo saiu.
+
+### Rodada 170 — Status do serviço nas cinco telas de configuração
+
+- **Quadro único**: cada tela de configuração passou a mostrar o cartão **Status do serviço** no topo, com um selo da situação geral e quatro dados que explicam o selo. O desenho fica em `components/service-status.tsx` (`ServiceStatus`), com os tons `ok`, `warn`, `off` e `error`.
+- **I.A.** (`/admin/configuracoes/ia`): selo **Operando**, **Sem chave** ou **Desativada**; mostra a análise ligada ou não, a I.A. em uso, as chaves cadastradas e quantas I.As estão disponíveis.
+- **E-mail** (`/admin/email/configuracoes`): selo **Operando**, **Falha na autenticação** ou **Não configurado**; mostra o Microsoft Graph, o remetente salvo, os modelos de e-mail e o intervalo entre análises.
+- **Teams** (`/admin/teams/configuracoes`): selo **Operando**, **Falta vínculo** ou **Não configurado**; mostra a conta Microsoft (ou o endereço dela), o Graph, o intervalo entre análises e a última leitura. O erro da última leitura aparece como observação.
+- **WhatsApp** (`/admin/configuracoes/whatsapp`): selo **Operando**, **Falta credencial** ou **Sem token**; mostra o tipo de endereço (fixo ou automático), o endereço em uso, o token de verificação, as credenciais do envio e as mensagens guardadas.
+- **Banco de dados** (`/admin/backup`): o quadro que já existia passou a se chamar **Status do serviço**, com Turso e Vercel Blob.
+
+### Rodada 169 — Teste de envio sem modal
+
+- **Modal removido**: o teste de envio do WhatsApp não abre mais janela. O conteúdo dos dois quadros (**Enviar mensagem** e **Mensagens**) passou a ficar direto na tela, dentro do quadro **Teste de envio** do cartão **Credenciais do envio** (`/admin/configuracoes/whatsapp`).
+- **Quadro Enviar mensagem**: número, texto em área de três linhas e botão **Enviar** pela Cloud API, em coluna única no cartão lateral. O resultado (enviada, dados faltando ou recusa da Meta) aparece acima do formulário.
+- **Quadro Mensagens**: a lista continua com data, direção, número com nome, texto e o botão **Reenviar** em cada linha, com rolagem interna. As colunas Nome e Tipo saíram e o nome passou para baixo do número, para a tabela caber na meia largura.
+- Componente novo `components/whatsapp-send-test.tsx` (sem `ModalForm`); `components/whatsapp-send-test-modal.tsx` foi apagado.
+
+### Rodada 168 — Cada teste dentro do seu quadro, lado a lado
+
+- **Teste de verificação dentro do quadro de endereço**: o teste saiu do cartão **Testes** e agora fica no fim do cartão **Endereço de retorno de chamada** (Administração → Configurações → WhatsApp), abaixo do token de verificação. Ele confere exatamente o endereço e o token desse cartão: faz o `GET` com `hub.mode=subscribe`, o token salvo e `hub.challenge=12345`, e mostra o selo **Aprovado**/**Recusado** com status, tempo e texto devolvido.
+- **Teste de envio dentro do quadro de credenciais**: o modal do **Teste de envio** passou para o fim do cartão **Credenciais do envio**, abaixo dos campos do ID do número, do token de acesso e da chave secreta. O selo **Pronto para enviar**/**Falta credencial** continua no topo do cartão.
+- **Cartões lado a lado**: **Endereço de retorno de chamada** e **Credenciais do envio** ficam em duas colunas a partir de `lg` (`grid items-start gap-3 lg:grid-cols-2`) e empilhados em telas menores. O cartão **Testes** deixou de existir, e os campos das credenciais passaram a ficar um por linha dentro da coluna.
+
 ### Rodada 167 — Endereço do WhatsApp, token do Blob e testes na mesma caixa
 
 - **Token do Vercel Blob fora da tela**: o campo **Token de gravação do Vercel Blob** saiu de Administração → Banco de dados (`/admin/backup`), porque a Vercel injeta `BLOB_READ_WRITE_TOKEN` no ambiente do projeto. O quadro passou a explicar isso, o selo do token virou **injetado pela Vercel** e a ação `saveDatabaseConnectionAction` deixou de ler `blob_token`. As variáveis de ambiente continuam valendo no lugar do arquivo local.

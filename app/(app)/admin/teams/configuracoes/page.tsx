@@ -10,6 +10,8 @@ import {
   teamsIntakeInstructions,
 } from "@/lib/settings";
 import { AI_SETTINGS_PATH, EMAIL_SETTINGS_PATH } from "@/lib/routes";
+import { formatDateTime } from "@/lib/types";
+import { ServiceStatus } from "@/components/service-status";
 import { Card, PageHeader, buttonPrimary, buttonSecondary, inputClass, labelClass } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { MicrosoftAccountFields } from "@/components/microsoft-config-modal";
@@ -66,6 +68,49 @@ export default async function TeamsSettingsPage({
       ) : null}
 
       <div className="grid items-stretch gap-3 lg:grid-cols-2">
+        <ServiceStatus
+          description="Resumo da leitura dos chats 1:1 do Teams: se a conta Microsoft está vinculada, se o Graph está configurado e quando foi a última leitura."
+          items={[
+            {
+              name: "Conta Microsoft",
+              description: "Conta corporativa que autoriza a leitura dos chats.",
+              status: connection.connected
+                ? connection.accountEmail || "Vinculada"
+                : "Não vinculada",
+              tone: connection.connected ? "ok" : "warn",
+              action: (
+                <Link href={AI_SETTINGS_PATH} className={buttonSecondary}>
+                  <Icon name="admin" className="h-4 w-4" />
+                  Configurar
+                </Link>
+              ),
+            },
+            {
+              name: "Microsoft Graph",
+              description: "Aplicativo do Entra ID usado pela leitura dos chats.",
+              status: credentials.configured ? "Configurado" : "Não configurado",
+              tone: credentials.configured ? "ok" : "warn",
+            },
+            {
+              name: "Intervalo de análise",
+              description: "Tempo mínimo entre duas leituras dos chats.",
+              status: `${minutos} min`,
+              tone: "ok",
+            },
+            {
+              name: "Última leitura",
+              description: "Data da última passagem da análise automática.",
+              status: connection.lastSyncAt ? formatDateTime(connection.lastSyncAt) : "—",
+              tone: connection.lastSyncAt ? "ok" : "off",
+            },
+          ]}
+          note={
+            connection.lastError
+              ? `A última leitura falhou: ${connection.lastError}`
+              : "Sem a conta vinculada, nenhum chat é lido e nenhum chamado nasce pelo Teams."
+          }
+        />
+
         <Card className="h-full p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>

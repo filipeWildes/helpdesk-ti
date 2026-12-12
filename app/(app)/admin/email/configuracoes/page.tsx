@@ -22,6 +22,7 @@ import {
   microsoftIntakeInstructions,
 } from "@/lib/settings";
 import { formatDateTime } from "@/lib/types";
+import { AI_SETTINGS_PATH } from "@/lib/routes";
 import { Icon } from "@/components/icons";
 import { ModalCancel, ModalForm } from "@/components/modal-form";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -35,6 +36,7 @@ import {
   labelClass,
 } from "@/components/ui";
 import { EmailBodyEditor } from "@/components/email/rich-editor";
+import { ServiceStatus } from "@/components/service-status";
 
 const OK_MESSAGES: Record<string, string> = {
   "modelo-criado": "Modelo de e-mail cadastrado. Ajuste o texto e cadastre os destinatários dentro dele.",
@@ -118,6 +120,47 @@ export default async function EmailSettingsPage({
       ) : null}
 
       <div className="grid items-stretch gap-3 lg:grid-cols-2">
+        <ServiceStatus
+          description="Resumo do envio de e-mails: se o Microsoft Graph autentica, qual endereço remetente está salvo e quantos modelos estão cadastrados."
+          items={[
+            {
+              name: "Microsoft Graph",
+              description: "Login e permissões usados para ler a caixa de entrada e enviar.",
+              status: graph.ok
+                ? "Autenticando"
+                : credentials.configured
+                  ? "Não autenticou"
+                  : "Sem credenciais",
+              tone: graph.ok ? "ok" : credentials.configured ? "error" : "warn",
+              action: (
+                <a href={AI_SETTINGS_PATH} className={buttonSecondary}>
+                  <Icon name="admin" className="h-4 w-4" />
+                  Configurar
+                </a>
+              ),
+            },
+            {
+              name: "Remetente",
+              description: "Endereço usado nos envios pelo administrador primário.",
+              status: credentials.sender || "Sem remetente",
+              tone: credentials.sender ? "ok" : "warn",
+            },
+            {
+              name: "Modelos de e-mail",
+              description: "Assuntos, corpos e destinatários cadastrados.",
+              status: `${types.length} modelo(s)`,
+              tone: types.length ? "ok" : "warn",
+            },
+            {
+              name: "Intervalo de análise",
+              description: "Tempo mínimo entre duas leituras da caixa de entrada.",
+              status: `${minutos} min`,
+              tone: "ok",
+            },
+          ]}
+          note="Sem o Graph autenticando, o envio de e-mails fica bloqueado. As credenciais ficam em Administração → Configurações → I.A."
+        />
+
         <Card className="h-full p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>

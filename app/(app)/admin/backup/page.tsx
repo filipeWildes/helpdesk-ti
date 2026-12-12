@@ -25,6 +25,7 @@ import {
 import { Card, PageHeader, buttonPrimary, buttonSecondary, inputClass, labelClass } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { BackupRestore } from "@/components/backup-restore";
+import { ServiceStatus } from "@/components/service-status";
 
 /** Tamanho em MB/KB, com duas casas decimais. */
 function formatSize(bytes: number | null): string {
@@ -103,7 +104,9 @@ export default async function BackupPage({
     ? fs.readdirSync(uploadsDir).filter((name) => !name.startsWith(".")).length
     : 0;
   const tursoConfigured = Boolean(url && token);
-  const blobConfigured = Boolean(blob && (blobUrl || blobStore));
+  // Mesma regra do selo do token: o envio de arquivo usa só o token de gravação,
+  // que a Vercel injeta. O endereço e o identificador do Blob Store são só conferência.
+  const blobConfigured = Boolean(blob);
   const tursoSize = databaseOrigin() === "turso" ? databaseSize() : null;
   const blobSize = await blobStoreSize();
 
@@ -430,57 +433,34 @@ export default async function BackupPage({
           </form>
         </Card>
 
-        <Card className="p-4 lg:col-span-2">
-          <h2 className="text-sm font-semibold text-slate-900">Status dos serviços</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Situação das duas contas da nuvem usadas pelo sistema aberto na Vercel.
-          </p>
-          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border border-slate-200 px-3 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-sm font-semibold text-slate-800">Turso</dt>
-                <dd
-                  className={`inline-flex h-7 min-w-24 items-center justify-center rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
-                    tursoConfigured
-                      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                      : "bg-amber-50 text-amber-700 ring-amber-200"
-                  }`}
-                >
-                  {tursoConfigured ? "Configurado" : "Pendente"}
-                </dd>
-              </div>
-              <p className="mt-1 text-xs text-slate-500">
-                Banco: {databaseOrigin() === "turso" ? "Turso (nuvem)" : "SQLite local"} · schema{" "}
-                {schemaVersion} · {formatSize(tursoSize)}.
-              </p>
-              
-            </div>
-            <div className="rounded-lg border border-slate-200 px-3 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-sm font-semibold text-slate-800">Vercel Blob</dt>
-                <dd
-                  className={`inline-flex h-7 min-w-24 items-center justify-center rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ${
-                    blob
-                      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                      : "bg-amber-50 text-amber-700 ring-amber-200"
-                  }`}
-                >
-                  {blob ? "Token salvo" : "Sem token"}
-                </dd>
-              </div>
-              <p className="mt-1 text-xs text-slate-500">
-                {blobUrl ? displayUrl(blobUrl) : "Endereço não informado"} ·{" "}
-                {formatSize(blobSize)} em arquivos.
-              </p>
-              
-            </div>
-          </dl>
-          <p className="mt-3 text-xs text-slate-500">
-            Na Vercel, o Blob Store injeta <code>BLOB_READ_WRITE_TOKEN</code> e o Turso injeta{" "}
-            <code>TURSO_DATABASE_URL</code> e <code>TURSO_AUTH_TOKEN</code>. Na máquina local,
-            rode <code>vercel env pull .env.local</code> para usar as mesmas credenciais.
-          </p>
-        </Card>
+        <ServiceStatus
+          description="Situação das duas contas da nuvem usadas pelo sistema aberto na Vercel."
+          items={[
+            {
+              name: "Turso",
+              description: `Banco: ${
+                databaseOrigin() === "turso" ? "Turso (nuvem)" : "SQLite local"
+              } · schema ${schemaVersion} · ${formatSize(tursoSize)}.`,
+              status: tursoConfigured ? "Configurado" : "Pendente",
+              tone: tursoConfigured ? "ok" : "warn",
+              action: (
+                <a href="#conexao" className={buttonSecondary}>
+                  <Icon name="olho" className="h-4 w-4" />
+                  Ver conexão
+                </a>
+              ),
+            },
+            {
+              name: "Vercel Blob",
+              description: `${
+                blobUrl ? displayUrl(blobUrl) : "Endereço não informado"
+              } · ${formatSize(blobSize)} em arquivos.`,
+              status: blob ? "Token salvo" : "Sem token",
+              tone: blob ? "ok" : "warn",
+            },
+          ]}
+          note="Na Vercel, o Blob Store injeta BLOB_READ_WRITE_TOKEN e o Turso injeta TURSO_DATABASE_URL e TURSO_AUTH_TOKEN. Na máquina local, rode vercel env pull .env.local para usar as mesmas credenciais."
+        />
       </div>
 
       <Card className="mt-3 p-4">

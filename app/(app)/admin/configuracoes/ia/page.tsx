@@ -27,6 +27,7 @@ import {
 import { AiKeysList } from "@/components/ai-keys-list";
 import { AiTimeoutInput } from "@/components/ai-timeout-input";
 import { AiServicesStatus } from "@/components/ai-services-status";
+import { ServiceStatus } from "@/components/service-status";
 import { ConfirmAction } from "@/components/confirm-action";
 import {
   MicrosoftAccountFields,
@@ -122,6 +123,10 @@ export default async function AiSettingsPage({
       (entry) => (aiProviderFromKey(entry.key) ?? "openai") === provider.value,
     ).length,
   }));
+  // Resumo do quadro Status do serviço, no topo da tela.
+  const activeKey = keys.find((entry) => entry.id === activeKeyId);
+  const activeProvider = activeKey ? (aiProviderFromKey(activeKey.key) ?? "openai") : null;
+  const readyServices = services.filter((service) => service.ready).length;
 
   return (
     <>
@@ -201,6 +206,37 @@ export default async function AiSettingsPage({
       ) : null}
 
       <div className="grid items-stretch gap-3 lg:grid-cols-2">
+        <ServiceStatus
+          description="Resumo da análise por inteligência artificial: se ela está ligada, qual I.A. atende hoje e quantas estão disponíveis para a próxima análise."
+          items={[
+            {
+              name: "Análise por IA",
+              description: "Classifica os chamados e as entradas de e-mail e Teams.",
+              status: enabled ? "Ativada" : "Desativada",
+              tone: enabled ? "ok" : "off",
+            },
+            {
+              name: "I.A. em uso",
+              description: "Provedor que atende a próxima análise.",
+              status: activeProvider ? aiProviderLabel(activeProvider) : "Sem chave",
+              tone: activeProvider ? "ok" : "warn",
+            },
+            {
+              name: "Chaves de API",
+              description: "Chaves guardadas na lista de configurações.",
+              status: `${keys.length} cadastrada(s)`,
+              tone: keys.length ? "ok" : "warn",
+            },
+            {
+              name: "I.As disponíveis",
+              description: "Provedores prontos para analisar agora.",
+              status: `${readyServices} de ${services.length}`,
+              tone: readyServices ? "ok" : "warn",
+            },
+          ]}
+          note="Sem nenhuma I.A. disponível, a abertura dos chamados segue apenas pelas regras locais."
+        />
+
         <Card className="h-full p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
