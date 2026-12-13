@@ -181,7 +181,7 @@ export async function saveWhatsappIntakeInstructionsAction(formData: FormData): 
     redirect(`${WHATSAPP_SETTINGS_PATH}?erro=instrucoes`);
   }
 
-  setWhatsappIntakeInstructions(instructions);
+  setWhatsappIntakeInstructions(instructions, { id: admin.id, name: admin.name });
   logActivity({
     kind: "sistema",
     action: "Configuração",

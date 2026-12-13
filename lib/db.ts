@@ -13,7 +13,7 @@ const DB_FILE = path.join(DATA_DIR, "helpdesk.db");
  * passo condicionado à versão (`if (version < 3) ...`) e incrementar esta constante.
  * O controle fica no `PRAGMA user_version`, gravado dentro da mesma transação da migração.
  */
-const SCHEMA_VERSION = 55;
+const SCHEMA_VERSION = 56;
 
 type GlobalWithDb = typeof globalThis & { __helpdeskDb?: DatabaseSync };
 const globalRef = globalThis as GlobalWithDb;
@@ -217,6 +217,7 @@ function migrate(db: DatabaseSync) {
     if (version < 53) upgradeToV53(db);
     if (version < 54) upgradeToV54(db);
     if (version < 55) upgradeToV55(db);
+    if (version < 56) upgradeToV56(db);
     markSchemaVersion(db, SCHEMA_VERSION);
     db.exec("COMMIT");
   } catch (error) {
@@ -2124,6 +2125,44 @@ function upgradeToV53(db: DatabaseSync) {
  * `sessions.last_seen_at` guarda o último pedido autenticado. Sem ele, a sessão só
  * terminava pelo prazo de 7 dias, e não por inatividade.
  */
+function upgradeToV56(db: DatabaseSync) {
+  // O id da mensagem na Meta evita gravar o mesmo evento duas vezes quando a Meta
+  // reenvia a entrega do webhook. O índice único vale para os ids já gravados.
+  if (
+    tableExists(db, "whatsapp_messages") &&
+    !columnExists(db, "whatsapp_messages", "external_id")
+  ) {
+    db.exec("ALTER TABLE whatsapp_messages ADD COLUMN external_id TEXT");
+  }
+  // Valores nulos ficam distintos no SQLite: as mensagens antigas, sem id, não colidem.
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS whatsapp_messages_external_id ON whatsapp_messages (external_id)",
+  );
+
+  // Falhas de envio de e-mail: quantas tentativas já foram feitas e quando foi a última.
+  if (tableExists(db, "email_messages")) {
+    if (!columnExists(db, "email_messages", "send_attempts")) {
+      db.exec("ALTER TABLE email_messages ADD COLUMN send_attempts INTEGER NOT NULL DEFAULT 0");
+    }
+    if (!columnExists(db, "email_messages", "last_error_at")) {
+      db.exec("ALTER TABLE email_messages ADD COLUMN last_error_at TEXT");
+    }
+  }
+
+  // Histórico dos prompts e das configurações de I.A.: cada gravação guarda o texto anterior.
+  db.exec(
+    `CREATE TABLE IF NOT EXISTS setting_versions (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       key TEXT NOT NULL,
+       value TEXT NOT NULL,
+       author_id INTEGER,
+       author_name TEXT NOT NULL DEFAULT '',
+       created_at TEXT NOT NULL
+     )`,
+  );
+  db.exec("CREATE INDEX IF NOT EXISTS setting_versions_key ON setting_versions (key, id)");
+}
+
 function upgradeToV55(db: DatabaseSync) {
   if (tableExists(db, "sessions") && !columnExists(db, "sessions", "last_seen_at")) {
     db.exec("ALTER TABLE sessions ADD COLUMN last_seen_at TEXT NOT NULL DEFAULT ''");

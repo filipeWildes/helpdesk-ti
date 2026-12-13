@@ -7,11 +7,63 @@
  */
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireAdmin, requireUser } from "../auth";
+import { logActivity } from "../activity";
 import { getDb } from "../db";
+import { senderForUser } from "../email";
+import { sendEmailViaGraph } from "../email-graph";
+import { systemAlerts } from "../system-alerts";
 import { getDashboardLayout } from "../queries";
 import { availableColumns } from "../ticket-columns";
 import { DASHBOARD_SCOPES, type DashboardScope, type DashboardSection } from "../dashboard";
+
+/**
+ * Envia o resumo dos avisos de operação para os administradores com e-mail no
+ * cadastro. Sem aviso ou sem remetente, a tela explica e nada é enviado.
+ */
+export async function sendAlertsDigestAction(): Promise<void> {
+  const admin = await requireAdmin();
+  const alerts = systemAlerts();
+  if (!alerts.length) redirect("/?ok=resumo-vazio");
+
+  const sender = senderForUser(admin);
+  if (!sender) redirect("/?erro=resumo-remetente");
+
+  const recipients = getDb()
+    .prepare("SELECT email FROM users WHERE role = 'admin' AND length(trim(email)) > 0")
+    .all() as Array<{ email: string }>;
+  if (!recipients.length) redirect("/?erro=resumo-destinatario");
+
+  const rows = alerts
+    .map(
+      (alert) =>
+        `<tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;vertical-align:top"><strong>${alert.title}</strong><br><span style="color:#475569">${alert.description}</span></td></tr>`,
+    )
+    .join("");
+
+  const result = await sendEmailViaGraph({
+    subject: `Avisos do HelpDesk TI · ${alerts.length}`,
+    sender,
+    recipients: recipients.map((row) => ({ address: row.email, name: "", kind: "to" })),
+    html: `<p>Resumo gerado em ${new Date().toLocaleString("pt-BR")}.</p><table style="border-collapse:collapse;width:100%">${rows}</table>`,
+  });
+
+  logActivity({
+    kind: "sistema",
+    action: "Avisos",
+    summary: result.ok
+      ? `Resumo de avisos enviado (${alerts.length})`
+      : "Falha no envio do resumo de avisos",
+    detail: result.ok
+      ? `${recipients.length} administrador(es) avisado(s) por ${admin.name}.`
+      : `${result.error} — tentativa de ${admin.name}.`,
+    actorId: admin.id,
+    actorName: admin.name,
+  });
+
+  redirect(result.ok ? "/?ok=resumo" : "/?erro=resumo-envio");
+}
 
 function dashboardScopeFrom(value: unknown): DashboardScope {
   return DASHBOARD_SCOPES.includes(value as DashboardScope)

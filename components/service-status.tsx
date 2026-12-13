@@ -30,6 +30,7 @@ export function ServiceStatus({
   description,
   items,
   summary,
+  showDescription = true,
   note,
   footer,
   className = "p-4 lg:col-span-2",
@@ -40,6 +41,8 @@ export function ServiceStatus({
   items: ServiceStatusItem[];
   /** Bloco compacto abaixo da lista (ex.: prioridades por serviço). */
   summary?: ReactNode;
+  /** Sem a coluna “Descrição do serviço”, quando ela é redundante na tela. */
+  showDescription?: boolean;
   note?: string;
   /** Botões do quadro, fora da lista e alinhados à direita. */
   footer?: ReactNode;
@@ -58,8 +61,10 @@ export function ServiceStatus({
           <table className="min-w-full divide-y divide-slate-200/70 text-sm [&_td]:border-r [&_td]:border-slate-100 [&_td:last-child]:border-r-0 [&_th]:border-r [&_th]:border-slate-100 [&_th:last-child]:border-r-0">
             <thead className="bg-white">
               <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <th className="px-3 py-2">Nome</th>
-                <th className="w-full px-3 py-2">Descrição do serviço</th>
+                <th className={showDescription ? "px-3 py-2" : "w-full px-3 py-2"}>Nome</th>
+                {showDescription ? (
+                  <th className="w-full px-3 py-2">Descrição do serviço</th>
+                ) : null}
                 <th className="px-3 py-2">Status</th>
                 {hasActions ? <th className="px-3 py-2 text-right">Ações</th> : null}
               </tr>
@@ -67,10 +72,16 @@ export function ServiceStatus({
             <tbody className="divide-y divide-slate-100 bg-white">
               {items.map((item) => (
                 <tr key={item.name} className="align-middle hover:bg-slate-50">
-                  <td className="whitespace-nowrap px-3 py-2 text-sm font-medium text-slate-800">
+                  <td
+                    className={`whitespace-nowrap px-3 py-2 text-sm font-medium text-slate-800 ${
+                      showDescription ? "" : "w-full"
+                    }`}
+                  >
                     {item.name}
                   </td>
-                  <td className="px-3 py-2 text-xs text-slate-600">{item.description}</td>
+                  {showDescription ? (
+                    <td className="px-3 py-2 text-xs text-slate-600">{item.description}</td>
+                  ) : null}
                   <td className="whitespace-nowrap px-3 py-2">
                     {/* Largura fixa: todas as caixas de status da coluna ficam do mesmo tamanho. */}
                     <span

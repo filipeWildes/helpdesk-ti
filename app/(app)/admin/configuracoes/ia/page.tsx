@@ -314,6 +314,7 @@ export default async function AiSettingsPage({
           className="h-full p-4"
           description="Situação de cada provedor de I.A. Teste cada uma sozinha e desative sem apagar a chave."
           items={providerItems}
+          showDescription={false}
           note="Sem nenhuma I.A. disponível, a abertura dos chamados segue apenas pelas regras locais."
         />
 

@@ -1168,6 +1168,70 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 211 — Caixa de entrada do Teams sem a coluna Origem
+
+- A coluna **Origem** saiu da lista **Últimas entradas analisadas** do Teams, como já tinha saído do WhatsApp: a tela é de um canal só, então toda linha seria “Teams”. A tabela ficou com **Nº**, **Remetente**, **Mensagem**, **Chamado**, **Quando** e **Ações**.
+- O seletor de colunas da lista perdeu a opção **Origem**.
+- Validação: `tsc` e `build` aprovados; o HTML da página foi conferido sem o cabeçalho. A tela não foi vista no navegador.
+
+### Rodada 210 — Remetente e prévia da conversa nas caixas do WhatsApp e do Teams
+
+- As listas **Últimas entradas analisadas** do WhatsApp e do Teams ganharam a coluna **Remetente**: aparece o nome do usuário quando o contato está no cadastro e, quando não está, o número de telefone (WhatsApp) ou o e-mail (Teams). No Teams, sem e-mail, fica o nome do perfil do chat.
+- **WhatsApp**: o número é comparado com o telefone do celular no inventário (`equipment.phone_number`) e com o usuário responsável por ele (`equipment.user_id`); só os dígitos contam, então `(11) 98812-4401` e `5511988124401` são o mesmo contato. A comparação é feita em uma consulta só, com os números da lista.
+- **Teams**: o e-mail do chat é comparado com `users.email`.
+- A coluna **Mensagem** passou a mostrar a prévia da conversa. No WhatsApp, são as duas últimas falas do dia, com quem falou e a hora (`Cliente (14:32): … · Equipe (14:35): …`), tiradas da mesma conversa que o modal abre. No Teams, é o começo do texto que a IA leu no chat, em uma linha.
+- **Busca**: no WhatsApp, agora encontra também pelo nome do remetente e pelo texto da prévia, não só pelo número ou assunto.
+- O modal de leitura usa o mesmo nome da coluna no cabeçalho.
+- Validação (cópia do banco na 3002): o cabeçalho **Remetente** apareceu nas duas páginas; o número cadastrado mostrou “Juliana Castro”, o número desconhecido mostrou `5511999990000` e o e-mail desconhecido mostrou `nao.cadastrado@exemplo.com`; a prévia mostrou “Vou verificar o carregador…” no WhatsApp e o texto do chat no Teams; a busca por `Juliana` e por `98812` achou a linha cadastrada e deixou a desconhecida de fora. `tsc` e `build` aprovados.
+
+### Rodada 209 — Uso no celular e acessibilidade
+
+- **Foco do teclado**: `app/globals.css` passou a desenhar o mesmo contorno (2 px, índigo) em links, botões, campos, `summary` e elementos com `tabindex`, com `:focus-visible` — só no teclado, o mouse não muda.
+- **Atalho “Ir para o conteúdo”**: primeiro item do Tab, pula o menu e vai para `<main id="conteudo">`.
+- **Celular (até 767 px)**: o menu lateral mantém 40 px de altura nos alvos de toque; as tabelas rolam na horizontal dentro de `.table-scroll`; os campos usam 16 px para o iOS não dar zoom ao focar; os quadros do painel deixam de ter altura fixa e crescem com o texto.
+- **Contraste**: com `prefers-contrast: more`, as faixas de aviso ganham borda de 2 px.
+- Validação: o HTML do painel traz o atalho e o `id="conteudo"`; `tsc` e `build` aprovados. A aparência no telefone não foi vista no navegador.
+
+### Rodada 208 — Aviso de chamado novo no navegador
+
+- `components/browser-notifications.tsx`: usa o mesmo feed de `/api/notifications` da faixa na tela. Com a aba escondida e a permissão dada, cada chamado novo vira uma notificação do sistema (título, assunto, solicitante e prioridade); o clique abre o chamado.
+- `components/browser-alerts-toggle.tsx`, em **Perfil**: botão **Ativar avisos** pede a permissão uma vez; o estado fica em `localStorage` (`hd_browser_alerts`). Se o navegador bloqueou, a tela explica como liberar.
+- O aviso só aparece com o site aberto em alguma aba — não é push com o navegador fechado, que exigiria um serviço de push.
+- Validação: o cartão aparece em `/perfil` e o componente está no layout; a notificação em si não foi testada, porque depende da permissão do navegador e de um chamado novo real.
+
+### Rodada 207 — Falhas de envio de e-mail com reenvio
+
+- O envio que falha agora chama `recordEmailSendFailure`: guarda o motivo, a data (`last_error_at`) e soma uma tentativa (`send_attempts`); a mensagem continua em rascunhos.
+- Nova tela **E-mail → Falhas de envio** (`/admin/email/falhas`): assunto, modelo, motivo, tentativas, data e **Tentar de novo**. O reenvio usa `retryFailedEmailAction`, que repete o envio normal: o remetente é resolvido agora e a mensagem só sai da fila quando o Graph aceita (202).
+- Item **Falhas de envio** no menu do módulo E-mail.
+- Validação: com um rascunho marcado à mão na cópia do banco, a página mostrou a linha, o motivo e o botão. O reenvio de verdade não foi testado: a cópia não tem credenciais do Graph.
+
+### Rodada 206 — Avisos de integração e de SLA
+
+- `lib/system-alerts.ts` confere sozinho, a cada abertura do painel: e-mails que o Graph recusou, credenciais do Graph ausentes, leitura automática parada (mais de duas vezes o intervalo), conta Microsoft com erro e chamados abertos com SLA estourado.
+- Os avisos entram no quadro de avisos do Painel, antes dos demais, com link para a tela que resolve.
+- Botão **Enviar avisos por e-mail** no topo do Painel (`sendAlertsDigestAction`): manda o resumo para os administradores com e-mail no cadastro, pelo Microsoft Graph. Sem aviso, sem remetente ou sem destinatário, a tela explica e nada é enviado.
+- Validação: o Painel mostrou o aviso de e-mail com falha e o botão do resumo. O envio do resumo não foi testado: faltam credenciais reais do Graph.
+
+### Rodada 205 — Histórico e volta dos prompts
+
+- Tabela `setting_versions` guarda o texto anterior de cada prompt com autor e data (as últimas 30 versões).
+- Os quatro prompts (entrada de e-mail, saída de e-mail, Teams e WhatsApp) passam o administrador para o histórico ao salvar; sem mudança no texto, nada é gravado.
+- `components/prompt-history.tsx`: bloco recolhível **Histórico de versões** abaixo de cada campo, com data, autor, primeira linha do texto e **Voltar a esta versão**. A volta grava o texto atual no histórico antes da troca, então também pode ser desfeita (`restorePromptVersionAction`).
+- Validação: com uma versão inserida na cópia do banco, a tela de Configurações de e-mail mostrou o bloco nos dois prompts. O clique em restaurar não foi testado.
+
+### Rodada 204 — Webhook do WhatsApp sem mensagem repetida
+
+- `whatsapp_messages.external_id` guarda o id da mensagem na Meta, com índice único; `saveWhatsappMessage` usa `ON CONFLICT(external_id) DO NOTHING`. A reentrega do mesmo evento não grava de novo nem gera outra análise.
+- O webhook responde 200 em seguida, como antes: `EVENT_RECEIVED` quando entrou algo e `EVENT_RECEIVED_REPEAT` quando tudo já estava gravado.
+- O esquema subiu para a versão 56, que também criou `setting_versions` e as colunas `email_messages.send_attempts` e `last_error_at`.
+- Validação: o mesmo evento enviado duas vezes à cópia do banco respondeu `EVENT_RECEIVED` e `EVENT_RECEIVED_REPEAT`, e o banco ficou com 1 linha. Uma entrega real da Meta não foi testada.
+
+### Rodada 203 — Status das I.A. sem a coluna de descrição
+
+- O quadro **Status das I.A.** (Administração → Configurações → I.A.) passou a mostrar só **Nome**, **Status** e **Ações**. A coluna **Descrição do serviço** saiu: as quatro linhas repetiam o mesmo tipo de texto e ocupavam metade do quadro.
+- `ServiceStatus` ganhou a prop `showDescription` (padrão `true`), usada como `false` só nesse quadro; a coluna **Nome** fica com a largura livre. O **Status do serviço** e as outras telas continuam com a descrição.
+
 ### Rodada 202 — Lixeira de dispensados no WhatsApp e no Teams
 
 - **Lixeiras novas**, no padrão da lixeira de e-mails: **WhatsApp → Lixeira** (`/admin/whatsapp/dispensados`) e **Teams → Lixeira** (`/admin/teams/dispensados`). Cada uma lista as entradas dispensadas do canal, com busca, filtro de período (7, 30 ou 90 dias), coluna de recibos, **Restaurar** e **Excluir definitivamente**.

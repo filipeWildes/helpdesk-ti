@@ -16,6 +16,7 @@ import {
   EMAIL_SETTINGS_PATH,
   TEAMS_INBOX_PATH,
   TEAMS_SETTINGS_PATH,
+  WHATSAPP_SETTINGS_PATH,
 } from "../routes";
 import {
   AI_PROVIDER_TIMEOUT_MAX,
@@ -36,6 +37,8 @@ import {
   setMicrosoftIntakeInstructions,
   setSetting,
   setTeamsIntakeInstructions,
+  restoreSettingVersion,
+  PROMPT_SETTING_LABELS,
   updateAiApiKey,
   aiProviderLabel,
   type AiProviderChoice,
@@ -196,7 +199,7 @@ export async function saveMicrosoftIntakeInstructionsAction(
   const instructions = String(formData.get("instructions") ?? "").trim();
   if (instructions.length < 20) redirect(`${EMAIL_SETTINGS_PATH}?erro=instrucoes`);
 
-  setMicrosoftIntakeInstructions(instructions);
+  setMicrosoftIntakeInstructions(instructions, { id: admin.id, name: admin.name });
   // Salvar pela lista de configurações de API também inclui a configuração nela.
   setMicrosoftConfigListed(true);
   logActivity({
@@ -221,7 +224,7 @@ export async function saveEmailOutgoingInstructionsAction(formData: FormData): P
   const instructions = String(formData.get("instructions") ?? "").trim();
   if (instructions.length < 20) redirect(`${EMAIL_SETTINGS_PATH}?erro=instrucoes-saida`);
 
-  setEmailOutgoingInstructions(instructions);
+  setEmailOutgoingInstructions(instructions, { id: admin.id, name: admin.name });
   logActivity({
     kind: "sistema",
     action: "Configuração",
@@ -243,7 +246,7 @@ export async function saveTeamsIntakeInstructionsAction(
   const instructions = String(formData.get("instructions") ?? "").trim();
   if (instructions.length < 20) redirect(`${TEAMS_SETTINGS_PATH}?erro=instrucoes`);
 
-  setTeamsIntakeInstructions(instructions);
+  setTeamsIntakeInstructions(instructions, { id: admin.id, name: admin.name });
   logActivity({
     kind: "sistema",
     action: "Configuração",
@@ -257,6 +260,42 @@ export async function saveTeamsIntakeInstructionsAction(
   revalidatePath(TEAMS_SETTINGS_PATH);
   revalidatePath(TEAMS_INBOX_PATH);
   redirect(`${TEAMS_SETTINGS_PATH}?ok=instrucoes`);
+}
+
+/**
+ * Volta um prompt para uma versão guardada no histórico. O texto atual entra no
+ * histórico antes da troca, então a volta também pode ser desfeita.
+ */
+export async function restorePromptVersionAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const key = String(formData.get("key") ?? "").trim();
+  const versionId = Number(formData.get("version") ?? 0);
+  const back = String(formData.get("back") ?? "").trim();
+  const target = back.startsWith("/admin/") ? back : AI_SETTINGS_PATH;
+
+  if (!(key in PROMPT_SETTING_LABELS) || !Number.isFinite(versionId)) {
+    redirect(`${target}?erro=versao`);
+  }
+
+  const restored = restoreSettingVersion(key, versionId, { id: admin.id, name: admin.name });
+  if (!restored) redirect(`${target}?erro=versao`);
+
+  logActivity({
+    kind: "sistema",
+    action: "Configuração",
+    summary: `Prompt restaurado: ${PROMPT_SETTING_LABELS[key]}`,
+    detail: `A versão de ${restored.created_at} voltou a valer (texto anterior guardado no histórico) — por ${admin.name}.`,
+    actorId: admin.id,
+    actorName: admin.name,
+  });
+
+  revalidateAiSettings();
+  revalidatePath(EMAIL_SETTINGS_PATH);
+  revalidatePath(TEAMS_SETTINGS_PATH);
+  revalidatePath(WHATSAPP_SETTINGS_PATH);
+  revalidatePath(EMAIL_INBOX_PATH);
+  revalidatePath(TEAMS_INBOX_PATH);
+  redirect(`${target}?ok=prompt-restaurado`);
 }
 
 function revalidateAiSettings(): void {

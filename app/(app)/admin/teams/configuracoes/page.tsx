@@ -14,6 +14,7 @@ import { formatDateTime } from "@/lib/types";
 import { ServiceStatus } from "@/components/service-status";
 import { Card, PageHeader, buttonPrimary, buttonSecondary, inputClass, labelClass } from "@/components/ui";
 import { Icon } from "@/components/icons";
+import { PromptHistory } from "@/components/prompt-history";
 import Link from "next/link";
 
 /**
@@ -206,6 +207,7 @@ export default async function TeamsSettingsPage({
               </button>
             </div>
           </form>
+          <PromptHistory settingKey="teams_intake_instructions" back="/admin/teams/configuracoes" />
         </Card>
 
         <Card className="h-full p-4">

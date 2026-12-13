@@ -322,8 +322,8 @@ export function microsoftIntakeInstructions(): string {
   return stored && stored.trim() ? stored : DEFAULT_MICROSOFT_INTAKE_INSTRUCTIONS;
 }
 
-export function setMicrosoftIntakeInstructions(value: string): void {
-  setSetting(MICROSOFT_INTAKE_INSTRUCTIONS_SETTING, value.trim());
+export function setMicrosoftIntakeInstructions(value: string, author?: SettingAuthor): void {
+  savePromptSetting(MICROSOFT_INTAKE_INSTRUCTIONS_SETTING, value, author);
 }
 
 /**
@@ -353,8 +353,8 @@ export function emailOutgoingInstructions(): string {
   return stored && stored.trim() ? stored : DEFAULT_EMAIL_OUTGOING_INSTRUCTIONS;
 }
 
-export function setEmailOutgoingInstructions(value: string): void {
-  setSetting(EMAIL_OUTGOING_INSTRUCTIONS_SETTING, value.trim());
+export function setEmailOutgoingInstructions(value: string, author?: SettingAuthor): void {
+  savePromptSetting(EMAIL_OUTGOING_INSTRUCTIONS_SETTING, value, author);
 }
 
 /** Prompt próprio da análise dos chats 1:1 do Teams, com texto de fábrica próprio. */
@@ -365,8 +365,8 @@ export function teamsIntakeInstructions(): string {
   return stored && stored.trim() ? stored : DEFAULT_TEAMS_INTAKE_INSTRUCTIONS;
 }
 
-export function setTeamsIntakeInstructions(value: string): void {
-  setSetting(TEAMS_INTAKE_INSTRUCTIONS_SETTING, value.trim());
+export function setTeamsIntakeInstructions(value: string, author?: SettingAuthor): void {
+  savePromptSetting(TEAMS_INTAKE_INSTRUCTIONS_SETTING, value, author);
 }
 
 /** Texto de fábrica das instruções de análise das mensagens do WhatsApp. */
@@ -387,8 +387,8 @@ export function whatsappIntakeInstructions(): string {
   return stored && stored.trim() ? stored : DEFAULT_WHATSAPP_INTAKE_INSTRUCTIONS;
 }
 
-export function setWhatsappIntakeInstructions(value: string): void {
-  setSetting(WHATSAPP_INTAKE_INSTRUCTIONS_SETTING, value.trim());
+export function setWhatsappIntakeInstructions(value: string, author?: SettingAuthor): void {
+  savePromptSetting(WHATSAPP_INTAKE_INSTRUCTIONS_SETTING, value, author);
 }
 
 /** A análise automática das entradas fica ligada enquanto o administrador não desligar. */
@@ -465,6 +465,105 @@ export function setSetting(key: string, value: string): void {
        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
     )
     .run(key, value, new Date().toISOString());
+}
+
+/* ------------------------------------------------------------------ *
+ * Histórico dos prompts
+ * ------------------------------------------------------------------ */
+
+/** Quem alterou o texto: o administrador que salvou a tela. */
+export interface SettingAuthor {
+  id?: number | null;
+  name?: string;
+}
+
+/** Uma versão guardada de um prompt (o texto que estava valendo antes da troca). */
+export interface SettingVersion {
+  id: number;
+  value: string;
+  author_name: string;
+  created_at: string;
+}
+
+/** Prompt de cada chave, com o nome que aparece no histórico. */
+export const PROMPT_SETTING_LABELS: Record<string, string> = {
+  microsoft_intake_instructions: "Instruções da IA ao ler a caixa de entrada",
+  email_outgoing_instructions: "Instruções da IA ao ler a caixa de saída",
+  teams_intake_instructions: "Instruções da IA ao ler os chats do Teams",
+  whatsapp_intake_instructions: "Instruções da IA ao ler o WhatsApp",
+  ai_provider: "Prioridade das I.A. — chamados",
+  ai_provider_email: "Prioridade das I.A. — e-mails",
+  ai_provider_teams: "Prioridade das I.A. — Teams",
+  ai_provider_whatsapp: "Prioridade das I.A. — WhatsApp",
+};
+
+/** Guarda o texto anterior de uma chave; a lista fica limitada às 30 versões mais novas. */
+export function recordSettingVersion(
+  key: string,
+  value: string,
+  author?: SettingAuthor,
+): void {
+  const text = value.trim();
+  if (!text) return;
+  const db = getDb();
+  db.prepare(
+    `INSERT INTO setting_versions (key, value, author_id, author_name, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run(key, text, author?.id ?? null, (author?.name ?? "").slice(0, 120), new Date().toISOString());
+
+  // O histórico do prompt é curto: 30 versões bastam para voltar atrás.
+  db.prepare(
+    `DELETE FROM setting_versions
+      WHERE key = ? AND id NOT IN (
+        SELECT id FROM setting_versions WHERE key = ? ORDER BY id DESC LIMIT 30
+      )`,
+  ).run(key, key);
+}
+
+/** Versões guardadas de um prompt, da mais nova para a mais antiga. */
+export function listSettingVersions(key: string, limit = 5): SettingVersion[] {
+  return getDb()
+    .prepare(
+      `SELECT id, value, author_name, created_at FROM setting_versions
+        WHERE key = ? ORDER BY id DESC LIMIT ?`,
+    )
+    .all(key, limit) as unknown as SettingVersion[];
+}
+
+/** Versão guardada que pertence à chave informada, ou `null`. */
+export function getSettingVersion(key: string, id: number): SettingVersion | null {
+  if (!Number.isFinite(id) || id <= 0) return null;
+  const row = getDb()
+    .prepare(
+      "SELECT id, value, author_name, created_at FROM setting_versions WHERE id = ? AND key = ?",
+    )
+    .get(id, key) as SettingVersion | undefined;
+  return row ?? null;
+}
+
+/**
+ * Salva um prompt guardando o texto anterior no histórico. Sem mudança no texto,
+ * nada é gravado; o autor entra no histórico junto com a versão antiga.
+ */
+function savePromptSetting(key: string, value: string, author?: SettingAuthor): void {
+  const next = value.trim();
+  const previous = (getSetting(key) ?? "").trim();
+  if (previous === next) return;
+  if (previous) recordSettingVersion(key, previous, author);
+  setSetting(key, next);
+}
+
+/** Devolve uma versão antiga ao prompt, guardando o texto atual no histórico. */
+export function restoreSettingVersion(
+  key: string,
+  id: number,
+  author?: SettingAuthor,
+): SettingVersion | null {
+  if (!(key in PROMPT_SETTING_LABELS)) return null;
+  const version = getSettingVersion(key, id);
+  if (!version) return null;
+  savePromptSetting(key, version.value, author);
+  return version;
 }
 
 /** Preferência do administrador; sem registro, a IA fica ativada quando há chave. */

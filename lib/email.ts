@@ -521,6 +521,9 @@ export interface EmailMessageRow {
   created_by_name: string | null;
   ai_source: "ia" | "modelo" | "";
   error: string;
+  /** Tentativas de envio que falharam; a mensagem continua nos rascunhos. */
+  send_attempts: number;
+  last_error_at: string | null;
   created_at: string;
   updated_at: string;
   sent_at: string | null;
@@ -837,6 +840,33 @@ export function setEmailError(id: number, error: string): void {
   getDb()
     .prepare("UPDATE email_messages SET error = ?, updated_at = ? WHERE id = ?")
     .run(error.slice(0, 1000), new Date().toISOString(), id);
+}
+
+/**
+ * Marca uma tentativa de envio que falhou. A mensagem continua em rascunhos, com
+ * o motivo e a contagem de tentativas, e volta a aparecer na fila de reenvio.
+ */
+export function recordEmailSendFailure(id: number, error: string): void {
+  const now = new Date().toISOString();
+  getDb()
+    .prepare(
+      `UPDATE email_messages
+          SET error = ?, last_error_at = ?, send_attempts = send_attempts + 1, updated_at = ?
+        WHERE id = ? AND status = 'rascunho'`,
+    )
+    .run(error.slice(0, 1000), now, now, id);
+}
+
+/** Rascunhos que falharam no envio, do mais recente para o mais antigo. */
+export function listFailedEmailMessages(limit = 100): EmailMessageRow[] {
+  return getDb()
+    .prepare(
+      `${MESSAGE_SELECT}
+        WHERE m.status = 'rascunho' AND length(trim(m.error)) > 0
+        ORDER BY COALESCE(m.last_error_at, m.updated_at) DESC, m.id DESC
+        LIMIT ?`,
+    )
+    .all(limit) as unknown as EmailMessageRow[];
 }
 
 /** Move a mensagem para a caixa de excluídos (o histórico continua no banco). */

@@ -37,6 +37,7 @@ import {
 } from "@/components/ui";
 import { EmailBodyEditor } from "@/components/email/rich-editor";
 import { CollapsibleNote } from "@/components/collapsible-note";
+import { PromptHistory } from "@/components/prompt-history";
 import { ServiceStatus } from "@/components/service-status";
 
 const OK_MESSAGES: Record<string, string> = {
@@ -653,6 +654,7 @@ export default async function EmailSettingsPage({
               </button>
             </div>
           </form>
+          <PromptHistory settingKey="microsoft_intake_instructions" back="/admin/email/configuracoes" />
         </Card>
 
         <Card className="flex h-full flex-col p-4">
@@ -696,6 +698,7 @@ export default async function EmailSettingsPage({
               </button>
             </div>
           </form>
+          <PromptHistory settingKey="email_outgoing_instructions" back="/admin/email/configuracoes" />
         </Card>
 
         <Card className="p-4 lg:col-span-2">

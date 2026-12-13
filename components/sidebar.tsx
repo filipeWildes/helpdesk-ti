@@ -150,6 +150,12 @@ const emailItems: NavItem[] = [
     isActive: (p) => p.startsWith("/admin/email/rascunhos"),
   },
   {
+    href: "/admin/email/falhas",
+    label: "Falhas de envio",
+    icon: "alerta",
+    isActive: (p) => p.startsWith("/admin/email/falhas"),
+  },
+  {
     href: "/admin/email/enviados",
     label: "Enviados",
     icon: "seta",

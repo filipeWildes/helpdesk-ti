@@ -27,6 +27,7 @@ import {
   labelClass,
 } from "@/components/ui";
 import { Icon } from "@/components/icons";
+import { PromptHistory } from "@/components/prompt-history";
 import { WhatsappSendTest } from "@/components/whatsapp-send-test";
 import { ServiceStatus } from "@/components/service-status";
 
@@ -468,6 +469,7 @@ export default async function WhatsappSettingsPage({
             </button>
           </div>
         </form>
+        <PromptHistory settingKey="whatsapp_intake_instructions" back="/admin/configuracoes/whatsapp" />
       </Card>
     </>
   );

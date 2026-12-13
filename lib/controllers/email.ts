@@ -47,6 +47,7 @@ import {
   restoreEmailMessage,
   sanitizeEmailHtml,
   saveEmailCredentials,
+  recordEmailSendFailure,
   setEmailError,
   updateEmailMessage,
   updateEmailTypeRecipient,
@@ -65,6 +66,7 @@ import {
 } from "../email-graph";
 import {
   AI_SETTINGS_PATH,
+  EMAIL_FAILED_PATH,
   EMAIL_PATH,
   EMAIL_SENT_PATH,
   EMAIL_SETTINGS_PATH,
@@ -79,6 +81,7 @@ function revalidateEmail(): void {
   revalidatePath(EMAIL_DRAFTS_PATH);
   revalidatePath(EMAIL_SENT_PATH);
   revalidatePath(EMAIL_DELETED_PATH);
+  revalidatePath(EMAIL_FAILED_PATH);
   revalidatePath(EMAIL_SETTINGS_PATH);
 }
 
@@ -675,7 +678,7 @@ export async function sendEmailAction(formData: FormData): Promise<void> {
   });
 
   if (!result.ok) {
-    setEmailError(id, result.error);
+    recordEmailSendFailure(id, result.error);
     logActivity({
       kind: "sistema",
       action: "E-mail",
@@ -685,6 +688,10 @@ export async function sendEmailAction(formData: FormData): Promise<void> {
       actorName: admin.name,
     });
     revalidateEmail();
+    // A fila de falhas tenta de novo no lugar: o usuário volta para a mesma lista.
+    if (String(formData.get("origem") ?? "") === "falhas") {
+      redirect(`${EMAIL_FAILED_PATH}?erro=envio&id=${id}`);
+    }
     redirect(returnTarget(formData, id, "", "envio"));
   }
 
@@ -707,6 +714,17 @@ export async function sendEmailAction(formData: FormData): Promise<void> {
 
   revalidateEmail();
   redirect(`${EMAIL_SENT_PATH}?ok=enviado`);
+}
+
+/**
+ * Reenvia um rascunho da fila de falhas. Usa o mesmo envio da prévia: o remetente é
+ * resolvido agora, e a mensagem só sai da fila quando o Graph aceita.
+ */
+export async function retryFailedEmailAction(formData: FormData): Promise<void> {
+  const retry = new FormData();
+  retry.set("id", String(formData.get("id") ?? ""));
+  retry.set("origem", "falhas");
+  await sendEmailAction(retry);
 }
 
 /** Move a mensagem para a caixa de excluídos. */

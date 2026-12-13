@@ -15,6 +15,7 @@ import { ClickableRows } from "@/components/clickable-rows";
 import { RowNumbers } from "@/components/row-numbers";
 import { FlashToasts } from "@/components/flash-toasts";
 import { SessionIdleLogout } from "@/components/session-idle-logout";
+import { BrowserNotifications } from "@/components/browser-notifications";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -28,6 +29,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div data-flash-toasts="on" className="min-h-screen md:flex">
+      {/* Atalho de teclado: primeira parada do Tab, pula o menu e vai ao conteúdo. */}
+      <a href="#conteudo" className="skip-link">
+        Ir para o conteúdo
+      </a>
       <ClickableRows />
       <Sidebar
         user={{ name: user.name, email: user.email, role: user.role, photo_path: user.photo_path }}
@@ -37,7 +42,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <SessionIdleLogout primary={isPrimaryAdmin(user)} minutes={SESSION_IDLE_MINUTES} />
       <FlashToasts />
       <TicketAlerts role={user.role} initialLastId={initialAlertId} />
-      <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8">
+      <BrowserNotifications role={user.role} initialLastId={initialAlertId} />
+      <main id="conteudo" className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8">
         <TableSort />
         <TableColumnResize initial={columnWidths} layouts={columnLayouts} />
         <RowNumbers />

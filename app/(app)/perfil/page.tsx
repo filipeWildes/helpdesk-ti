@@ -13,6 +13,7 @@ import { Icon } from "@/components/icons";
 import { EntityPhoto } from "@/components/images";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { ModalCancel, ModalForm } from "@/components/modal-form";
+import { BrowserAlertsToggle } from "@/components/browser-alerts-toggle";
 
 /** Modal de troca de senha, posicionado no topo do quadro do perfil. */
 function ChangePasswordButton({ defaultOpen }: { defaultOpen: boolean }) {
@@ -168,6 +169,12 @@ export default async function ProfilePage({
             e a senha.
           </p>
         </Card>
+
+        {user.role !== "solicitante" ? (
+          <Card className="p-6">
+            <BrowserAlertsToggle />
+          </Card>
+        ) : null}
       </div>
     </>
   );

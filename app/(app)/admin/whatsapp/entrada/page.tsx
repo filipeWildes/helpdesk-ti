@@ -1,7 +1,11 @@
 import { syncMicrosoftIntakeAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { whatsappMessageCount } from "@/lib/whatsapp";
+import {
+  whatsappConversationPreview,
+  whatsappMessageCount,
+  whatsappSenderLabels,
+} from "@/lib/whatsapp";
 import { Card, ListHeader, PageHeader, buttonPrimary, inputClass } from "@/components/ui";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
 import { IntakeEntriesTable, type IntakeEntryRow } from "@/components/intake-table";
@@ -45,7 +49,7 @@ export default async function WhatsappInboxPage({
     )
     .get(user.id) as unknown as IntakeTotalsRow;
 
-  const items = getDb()
+  const rows = getDb()
     .prepare(
       `SELECT i.id, i.source, i.sender_email, i.subject, i.created_at, i.received_at,
               i.analysis, i.skipped_reason,
@@ -54,12 +58,40 @@ export default async function WhatsappInboxPage({
          FROM microsoft_intake_items i
          LEFT JOIN tickets t ON t.id = i.ticket_id
         WHERE i.user_id = ? AND i.source = 'whatsapp' AND i.dismissed_at = ''
-          AND (? = '' OR i.subject LIKE ? OR i.sender_email LIKE ?)
           AND (? = '' OR (? = 'chamado' AND i.ticket_id IS NOT NULL) OR (? = 'aguardando' AND i.ticket_id IS NULL))
         ORDER BY i.created_at DESC, i.id DESC
         LIMIT 200`,
     )
-    .all(user.id, q, `%${q}%`, `%${q}%`, situacao, situacao, situacao) as unknown as IntakeEntryRow[];
+    .all(user.id, situacao, situacao, situacao) as unknown as IntakeEntryRow[];
+
+  // Remetente: o nome vem do cadastro do equipamento (celular + usuário) e, sem
+  // cadastro, fica o próprio número. A mensagem mostra a prévia da conversa do dia.
+  const labels = whatsappSenderLabels(rows.map((row) => row.sender_email));
+  const previewCache = new Map<string, string>();
+  const allItems = rows.map((row) => {
+    const when = row.received_at ?? row.created_at;
+    const cacheKey = `${row.sender_email}|${when.slice(0, 10)}`;
+    let preview = previewCache.get(cacheKey);
+    if (preview === undefined) {
+      preview = whatsappConversationPreview(row.sender_email, when);
+      previewCache.set(cacheKey, preview);
+    }
+    return {
+      ...row,
+      sender_label: labels.get(row.sender_email) ?? row.sender_email,
+      preview: preview || row.subject,
+    };
+  });
+
+  const needle = q.toLowerCase();
+  const items = needle
+    ? allItems.filter((item) =>
+        [item.sender_label, item.sender_email, item.subject, item.preview]
+          .join(" ")
+          .toLowerCase()
+          .includes(needle),
+      )
+    : allItems;
 
   const number = (value: number | null) => Number(value ?? 0);
   const received = whatsappMessageCount();
@@ -125,6 +157,7 @@ export default async function WhatsappInboxPage({
           <ColumnPicker
             columns={[
               { key: "numero", label: "Nº" },
+              { key: "remetente", label: "Remetente" },
               { key: "mensagem", label: "Mensagem" },
               { key: "chamado", label: "Chamado" },
               { key: "quando", label: "Quando" },
@@ -172,6 +205,7 @@ export default async function WhatsappInboxPage({
           canGenerate={canGenerate}
           canDismiss={canGenerate}
           showSource={false}
+          showSender
           emptyTitle={q || situacao ? "Nenhuma mensagem para esta busca" : "Nenhuma mensagem analisada ainda"}
           emptyDescription={
             q || situacao

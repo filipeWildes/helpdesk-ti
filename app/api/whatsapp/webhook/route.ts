@@ -45,6 +45,7 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 interface MetaMessage {
+  id?: string;
   from?: string;
   type?: string;
   text?: { body?: string };
@@ -85,6 +86,8 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const receivedAt = new Date().toISOString();
+  let saved = 0;
+  let duplicates = 0;
   for (const entry of payload.entry ?? []) {
     for (const change of entry.changes ?? []) {
       const value = change.value ?? {};
@@ -105,17 +108,21 @@ export async function POST(request: Request): Promise<Response> {
           message.interactive?.list_reply?.title ??
           "";
 
-        saveWhatsappMessage({
+        const inserted = saveWhatsappMessage({
           phone: phone || "—",
           name: names.get(phone) ?? "",
           kind,
           body: content,
           direction: "in",
           receivedAt,
+          externalId: message.id ?? "",
         });
+        if (inserted) saved += 1;
+        else duplicates += 1;
       }
     }
   }
 
-  return text("EVENT_RECEIVED", 200);
+  // Reentrega da Meta: o evento já estava gravado e nada novo entrou.
+  return text(duplicates && !saved ? "EVENT_RECEIVED_REPEAT" : "EVENT_RECEIVED", 200);
 }

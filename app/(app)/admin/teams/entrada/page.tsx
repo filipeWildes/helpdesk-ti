@@ -15,6 +15,19 @@ interface IntakeTotalsRow {
   read: number | null;
 }
 
+/** Prévia do chat: o texto que a IA leu, em uma linha curta, sem quebras. */
+function chatPreview(analysis: string | undefined): string {
+  if (!analysis) return "";
+  try {
+    const parsed = JSON.parse(analysis) as { text?: unknown };
+    const text = typeof parsed.text === "string" ? parsed.text : "";
+    const clean = text.replace(/\s+/g, " ").trim();
+    return clean.length > 180 ? `${clean.slice(0, 180)}…` : clean;
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Caixa de entrada do módulo Teams: a IA lê os chats 1:1 da conta Microsoft
  * vinculada e registra cada conversa. O chamado só é aberto quando o
@@ -69,6 +82,20 @@ export default async function TeamsInboxPage({
         LIMIT 200`,
     )
     .all(user.id, q, `%${q}%`, `%${q}%`, situacao, situacao, situacao) as unknown as IntakeEntryRow[];
+
+  // Remetente: o nome do usuário quando o e-mail do chat está no cadastro. Sem
+  // cadastro, fica o e-mail (ou o nome do perfil do Teams, quando não há e-mail).
+  const registered = getDb()
+    .prepare("SELECT name, email FROM users WHERE length(trim(email)) > 0")
+    .all() as Array<{ name: string; email: string }>;
+  const namesByEmail = new Map(registered.map((row) => [row.email.trim().toLowerCase(), row.name]));
+  const withSender = items.map((item) => ({
+    ...item,
+    sender_label:
+      namesByEmail.get(item.sender_email.trim().toLowerCase()) ??
+      (item.sender_email.trim() || item.subject),
+    preview: chatPreview(item.analysis) || item.subject,
+  }));
 
   const number = (value: number | null) => Number(value ?? 0);
 
@@ -143,7 +170,7 @@ export default async function TeamsInboxPage({
           <ColumnPicker
             columns={[
               { key: "numero", label: "Nº" },
-              { key: "origem", label: "Origem" },
+              { key: "remetente", label: "Remetente" },
               { key: "mensagem", label: "Mensagem" },
               { key: "chamado", label: "Chamado" },
               { key: "quando", label: "Quando" },
@@ -199,9 +226,11 @@ export default async function TeamsInboxPage({
         </div>
 
         <IntakeEntriesTable
-          items={items}
+          items={withSender}
           canGenerate={canGenerate}
           canDismiss={canGenerate}
+          showSender
+          showSource={false}
           emptyTitle={q || situacao ? "Nenhum chat para esta busca" : "Nenhum chat do Teams analisado ainda"}
           emptyDescription={
             q || situacao

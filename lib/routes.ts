@@ -28,6 +28,9 @@ export const EMAIL_INBOX_PATH = "/admin/email/entrada";
 /** Caixa de saída do módulo E-mail: os e-mails enviados pela conta Microsoft. */
 export const EMAIL_OUTBOX_PATH = "/admin/email/saida";
 
+/** Fila de reenvio: rascunhos cujo envio falhou, com o motivo e as tentativas. */
+export const EMAIL_FAILED_PATH = "/admin/email/falhas";
+
 /** Entradas que saíram da caixa de entrada sem gerar chamado. */
 export const EMAIL_DISMISSED_PATH = "/admin/email/dispensados";
 

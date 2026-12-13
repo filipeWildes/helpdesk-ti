@@ -194,20 +194,38 @@ export function saveWhatsappMessage(input: {
   body?: string;
   direction?: WhatsappDirection;
   receivedAt?: string;
-}): void {
-  getDb()
-    .prepare(
-      `INSERT INTO whatsapp_messages (received_at, phone, name, kind, body, direction)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
-      input.receivedAt ?? new Date().toISOString(),
-      input.phone.trim().slice(0, 40) || "—",
-      (input.name ?? "").trim().slice(0, 120),
-      (input.kind ?? "text").trim().slice(0, 40),
-      (input.body ?? "").trim().slice(0, 2000),
-      input.direction === "out" ? "out" : "in",
-    );
+  /** Id da mensagem na Meta (`wamid`): a mesma entrega não é gravada duas vezes. */
+  externalId?: string;
+}): boolean {
+  const db = getDb();
+  const externalId = (input.externalId ?? "").trim().slice(0, 200);
+  const values = [
+    input.receivedAt ?? new Date().toISOString(),
+    input.phone.trim().slice(0, 40) || "—",
+    (input.name ?? "").trim().slice(0, 120),
+    (input.kind ?? "text").trim().slice(0, 40),
+    (input.body ?? "").trim().slice(0, 2000),
+    input.direction === "out" ? "out" : "in",
+  ];
+
+  // A Meta repete a entrega quando não recebe o 200 a tempo. Com o id da mensagem,
+  // a segunda gravação é ignorada em vez de duplicar a conversa e a análise.
+  if (externalId) {
+    const result = db
+      .prepare(
+        `INSERT INTO whatsapp_messages (received_at, phone, name, kind, body, direction, external_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(external_id) DO NOTHING`,
+      )
+      .run(...values, externalId);
+    return result.changes > 0;
+  }
+
+  db.prepare(
+    `INSERT INTO whatsapp_messages (received_at, phone, name, kind, body, direction)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(...values);
+  return true;
 }
 
 /** Início e fim do dia local da mensagem, com o rótulo do dia. */
@@ -262,6 +280,58 @@ export function whatsappDayConversation(
     .join("\n");
 
   return { day: bounds.day, text };
+}
+
+/** Só os dígitos do número, para comparar o do cadastro com o da Meta. */
+function phoneDigits(value: string): string {
+  const digits = value.replace(/\D+/g, "");
+  return digits.length > 11 ? digits.slice(-11) : digits;
+}
+
+/**
+ * Nome de cada remetente do WhatsApp.
+ *
+ * O cadastro de equipamentos guarda o telefone do celular e o usuário
+ * responsável. Quando o número da mensagem é o mesmo do inventário, a lista
+ * mostra o nome do usuário; sem correspondência, mostra o próprio número.
+ */
+export function whatsappSenderLabels(phones: string[]): Map<string, string> {
+  const byDigits = new Map<string, string>();
+  if (phones.length) {
+    const rows = getDb()
+      .prepare(
+        `SELECT e.phone_number, u.name
+           FROM equipment e
+           JOIN users u ON u.id = e.user_id
+          WHERE length(trim(e.phone_number)) > 0`,
+      )
+      .all() as Array<{ phone_number: string; name: string }>;
+    for (const row of rows) {
+      const digits = phoneDigits(row.phone_number);
+      if (digits.length >= 8 && !byDigits.has(digits)) byDigits.set(digits, row.name);
+    }
+  }
+
+  const labels = new Map<string, string>();
+  for (const phone of phones) {
+    labels.set(phone, byDigits.get(phoneDigits(phone)) ?? phone);
+  }
+  return labels;
+}
+
+/**
+ * Prévia da conversa do dia em uma linha: as duas últimas falas, com quem falou.
+ * É o texto que a lista mostra na coluna Mensagem.
+ */
+export function whatsappConversationPreview(phone: string, at: string, limit = 180): string {
+  const { text } = whatsappDayConversation(phone, at);
+  const preview = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(-2)
+    .join(" · ");
+  return preview.length > limit ? `${preview.slice(0, limit)}…` : preview;
 }
 
 /**

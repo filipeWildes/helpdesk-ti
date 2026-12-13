@@ -154,6 +154,73 @@ div.modal-panel {
 }
 
 /*
+ * Acessibilidade: o foco do teclado aparece em todos os controles, com o mesmo
+ * contorno, inclusive nos que já têm cor de hover. O mouse não muda de visual.
+ */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+/* Atalho “Ir para o conteúdo”: fora da tela até receber o foco pelo Tab. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  background: #312e81;
+  color: #fff;
+  padding: 0.6rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}
+
+/*
+ * Celular e tablet: o menu vira uma faixa rolável, as tabelas rolam na horizontal
+ * dentro do próprio quadro e os campos usam 16 px para o iOS não dar zoom ao focar.
+ * Os alvos de toque do menu ficam com 40 px de altura.
+ */
+@media (max-width: 767px) {
+  main {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .table-scroll {
+    max-height: calc(100dvh - 20rem);
+    overflow-x: auto;
+  }
+
+  aside.sidebar nav a,
+  aside.sidebar nav button {
+    min-height: 2.5rem;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Quadros do painel deixam de ter altura fixa: no celular o texto define a altura. */
+  .dashboard-card {
+    height: auto;
+    max-height: 24rem;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .alert-inline {
+    border-width: 2px;
+  }
+}
+
+/*
  * Todo botão clicável precisa reagir ao cursor. O realce escurece levemente o
  * botão, inclusive os que já têm cor de hover própria, para o clique ficar
  * evidente em qualquer parte do sistema.

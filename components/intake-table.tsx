@@ -21,6 +21,10 @@ export interface IntakeEntryRow {
   /** Análise guardada (JSON), usada para abrir a leitura do e-mail. */
   analysis?: string;
   received_at?: string | null;
+  /** Nome do remetente quando o número ou o e-mail está no cadastro. */
+  sender_label?: string;
+  /** Prévia da conversa, em uma linha, para a coluna Mensagem. */
+  preview?: string;
 }
 
 const TABLE_CLASS =
@@ -68,6 +72,7 @@ export function IntakeEntriesTable({
   canGenerate,
   canDismiss = false,
   showSource = true,
+  showSender = false,
   emptyTitle,
   emptyDescription,
 }: {
@@ -77,6 +82,11 @@ export function IntakeEntriesTable({
   canDismiss?: boolean;
   /** A coluna Origem sai nas telas de um canal só, onde ela é a mesma em toda linha. */
   showSource?: boolean;
+  /**
+   * A coluna Remetente aparece no WhatsApp e no Teams: mostra o nome do usuário
+   * quando o contato está no cadastro e o número (ou e-mail) quando não está.
+   */
+  showSender?: boolean;
   emptyTitle: string;
   emptyDescription: string;
 }) {
@@ -95,6 +105,11 @@ export function IntakeEntriesTable({
             {showSource ? (
               <th data-column="origem" className="px-3 py-3">
                 Origem
+              </th>
+            ) : null}
+            {showSender ? (
+              <th data-column="remetente" className="px-3 py-3">
+                Remetente
               </th>
             ) : null}
             <th data-column="mensagem" className="px-5 py-3">
@@ -136,11 +151,20 @@ export function IntakeEntriesTable({
                     </span>
                   </td>
                 ) : null}
+                {showSender ? (
+                  <td
+                    data-column="remetente"
+                    className="max-w-[12rem] truncate px-3 py-2 text-sm text-slate-700"
+                    title={item.sender_label || sender}
+                  >
+                    {item.sender_label || sender || "—"}
+                  </td>
+                ) : null}
                 <td data-column="mensagem" className="max-w-[26rem] px-5 py-2">
                   {body || item.source === "whatsapp" ? (
                     <IntakeMessageModal
                       subject={item.subject}
-                      sender={sender}
+                      sender={item.sender_label || sender}
                       receivedAt={item.received_at ?? ""}
                       body={body}
                       // No WhatsApp a janela mostra a conversa do dia, lida na hora.
@@ -164,11 +188,17 @@ export function IntakeEntriesTable({
                       {item.subject || "(sem assunto)"}
                     </p>
                   )}
-                  <p className="truncate text-xs text-slate-500">
-                    {item.source === "email-out"
-                      ? `Para: ${sender || "destinatário sem e-mail"}`
-                      : sender || "remetente sem e-mail no cadastro"}
-                  </p>
+                  {showSender ? (
+                    item.preview ? (
+                      <p className="line-clamp-2 text-xs text-slate-600">{item.preview}</p>
+                    ) : null
+                  ) : (
+                    <p className="truncate text-xs text-slate-500">
+                      {item.source === "email-out"
+                        ? `Para: ${sender || "destinatário sem e-mail"}`
+                        : sender || "remetente sem e-mail no cadastro"}
+                    </p>
+                  )}
                   {item.skipped_reason ? (
                     <p className="mt-1 text-xs text-amber-700">{item.skipped_reason}</p>
                   ) : null}
