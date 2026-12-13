@@ -14,23 +14,39 @@ export function IntakeMessageModal({
   sender,
   receivedAt,
   body,
+  historyUrl,
   label = "do e-mail",
 }: {
   subject: string;
   sender: string;
   receivedAt: string;
   body: string;
+  /** Endereço que devolve a conversa do dia; no WhatsApp, substitui o corpo salvo. */
+  historyUrl?: string;
   /** Nome da origem no botão e no título da janela (e-mail, chat, WhatsApp). */
   label?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [history, setHistory] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   useBodyScrollLock(open);
+
+  const openModal = () => {
+    setOpen(true);
+    if (!historyUrl || history !== null || loading) return;
+    setLoading(true);
+    fetch(historyUrl, { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { text?: string } | null) => setHistory(data?.text ?? ""))
+      .catch(() => setHistory(""))
+      .finally(() => setLoading(false));
+  };
 
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={openModal}
         className="block max-w-full truncate text-left font-medium text-slate-800 transition hover:text-indigo-700 hover:underline"
         title={`Ler ${label}: ${subject || "(sem assunto)"}`}
       >
@@ -51,7 +67,7 @@ export function IntakeMessageModal({
               >
                 <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
                   <div className="min-w-0">
-                    <h2 className="truncate text-lg font-semibold text-slate-900">
+                    <h2 className="truncate text-lg font-bold text-slate-900">
                       {subject || "(sem assunto)"}
                     </h2>
                     <p className="mt-1 text-sm text-slate-500">
@@ -70,8 +86,24 @@ export function IntakeMessageModal({
                   </button>
                 </div>
 
-                <div className="modal-scroll min-h-0 flex-1 whitespace-pre-wrap px-6 py-5 text-sm leading-relaxed text-slate-700">
-                  {body || "O conteúdo desta mensagem não foi guardado na análise."}
+                <div className="modal-scroll min-h-0 flex-1 px-6 py-5 text-sm leading-relaxed text-slate-700">
+                  {historyUrl ? (
+                    <>
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Conversa do dia
+                        {receivedAt ? ` · ${receivedAt}` : ""}
+                      </p>
+                      <div className="whitespace-pre-wrap">
+                        {loading
+                          ? "Carregando a conversa do dia…"
+                          : history || "Nenhuma mensagem deste contato no dia da mensagem."}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="whitespace-pre-wrap">
+                      {body || "O conteúdo desta mensagem não foi guardado na análise."}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex justify-end border-t border-slate-200 px-6 py-4">

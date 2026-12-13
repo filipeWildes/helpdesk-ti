@@ -15,7 +15,7 @@ function BreakdownTable({ title, hint, items }: { title: string; hint: string; i
   return (
     <Card className="overflow-hidden">
       <div className="border-b border-slate-200 px-5 py-3">
-        <h2 className="font-semibold text-slate-900">{title}</h2>
+        <h2 className="font-bold text-slate-900">{title}</h2>
         <p className="text-xs text-slate-500">{hint}</p>
       </div>
       {items.length ? (
@@ -79,7 +79,7 @@ export default async function EquipmentReportPage() {
       <Card className="mt-6 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
           <div>
-            <h2 className="font-semibold text-slate-900">Inventário</h2>
+            <h2 className="font-bold text-slate-900">Inventário</h2>
             <p className="text-xs text-slate-500">
               {report.items.length} equipamentos{scope ? " na sua filial" : " em todas as categorias"}.
             </p>

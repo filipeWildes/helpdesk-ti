@@ -233,7 +233,7 @@ export function ModalForm({
           >
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
               <div>
-                <h2 className="break-words text-lg font-semibold text-slate-900">{title}</h2>
+                <h2 className="break-words text-lg font-bold text-slate-900">{title}</h2>
                 {description ? (
                   <p className="mt-1 break-words text-sm text-slate-500">{description}</p>
                 ) : null}

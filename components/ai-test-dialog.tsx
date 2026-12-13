@@ -261,7 +261,7 @@ export function AiTestDialog({
           >
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900">Testar {label}</h2>
+                <h2 className="text-lg font-bold text-slate-900">Testar {label}</h2>
                 <p className="mt-1 text-sm text-slate-500">
                   Executa a mesma chamada do sistema, com um exemplo de cada canal, e mostra onde o
                   fluxo passou ou parou.

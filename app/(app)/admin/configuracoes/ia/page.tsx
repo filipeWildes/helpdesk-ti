@@ -112,6 +112,32 @@ export default async function AiSettingsPage({
     priority: aiProviderPriority(task.value),
     timeouts: aiProviderTimeouts(task.value),
   }));
+  // Resumo compacto do Status do serviço: a fila de I.As salva em Análise por I.A.
+  // para cada serviço. Sem fila, o serviço usa a chave em uso (Automático).
+  const prioritySummary = (
+    <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-2">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        Prioridade por serviço
+      </p>
+      <dl className="mt-1 grid gap-0.5">
+        {taskProviders.map(({ task, priority }) => {
+          const chain = priority.map((value) => (value ? aiProviderLabel(value) : "")).filter(Boolean);
+          const text = chain.length ? chain.join(" → ") : "Automático";
+          return (
+            <div
+              key={task.value}
+              className="flex items-baseline justify-between gap-2 text-[11px] leading-4"
+            >
+              <dt className="shrink-0 font-medium text-slate-700">{task.label}</dt>
+              <dd className="min-w-0 truncate text-right text-slate-600" title={text}>
+                {text}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
   // Cada I.A. da tela tem o próprio teste e o próprio botão de ativar/desativar.
   const services = providerStatuses.map((provider) => ({
     ...provider,
@@ -134,41 +160,35 @@ export default async function AiSettingsPage({
     openai: "Chave da OpenAI (ou do gateway) salva em Configurações de API.",
     anthropic: "Chave da Anthropic salva em Configurações de API.",
   };
-  // Cada provedor entra na mesma lista do resumo, com o teste e o botão de ativar/desativar.
+  // Cada provedor entra na lista do resumo com o teste e o ativar/desativar na
+  // própria linha, na coluna Ações: a lista de baixo com os mesmos nomes saiu.
   const providerItems: ServiceStatusItem[] = services.map((service) => ({
     name: service.label,
     description: providerDescriptions[service.value] ?? service.note,
     status: service.disabled ? "Desativada" : service.ready ? "Disponível" : "Indisponível",
     tone: service.disabled ? "off" : service.ready ? "ok" : "warn",
+    action: (
+      <>
+        <AiTestDialog provider={service.value} label={service.label} compact />
+        <form action={setAiProviderEnabledAction}>
+          <input type="hidden" name="provider" value={service.value} />
+          <input type="hidden" name="enabled" value={service.disabled ? "1" : "0"} />
+          <button
+            type="submit"
+            title={service.disabled ? "Ativar esta I.A." : "Desativar esta I.A."}
+            className={
+              service.disabled
+                ? "inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                : "inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
+            }
+          >
+            <Icon name={service.disabled ? "check" : "fechar"} className="h-3.5 w-3.5" />
+            {service.disabled ? "Ativar" : "Desativar"}
+          </button>
+        </form>
+      </>
+    ),
   }));
-  // Botões do quadro Status das I.A., fora da lista: teste e ativar/desativar de cada I.A.
-  const providerActions = (
-    <div className="grid w-full gap-1">
-      {services.map((service) => (
-        <div key={service.value} className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-slate-500">{service.label}</span>
-          <div className="flex items-center gap-1">
-          <AiTestDialog provider={service.value} label={service.label} compact />
-          <form action={setAiProviderEnabledAction}>
-            <input type="hidden" name="provider" value={service.value} />
-            <input type="hidden" name="enabled" value={service.disabled ? "1" : "0"} />
-            <button
-              type="submit"
-              className={
-                service.disabled
-                  ? "inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100"
-                  : "inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
-              }
-            >
-              <Icon name={service.disabled ? "check" : "fechar"} className="h-3.5 w-3.5" />
-              {service.disabled ? "Ativar" : "Desativar"}
-            </button>
-          </form>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
 
   return (
     <>
@@ -277,6 +297,7 @@ export default async function AiSettingsPage({
               tone: readyServices ? "ok" : "warn",
             },
           ]}
+          summary={prioritySummary}
           footer={
             <form action={setAiTriageAction}>
               <input type="hidden" name="enabled" value={enabled ? "0" : "1"} />
@@ -293,7 +314,6 @@ export default async function AiSettingsPage({
           className="h-full p-4"
           description="Situação de cada provedor de I.A. Teste cada uma sozinha e desative sem apagar a chave."
           items={providerItems}
-          footer={providerActions}
           note="Sem nenhuma I.A. disponível, a abertura dos chamados segue apenas pelas regras locais."
         />
 
@@ -303,7 +323,7 @@ export default async function AiSettingsPage({
 
         <Card className="h-full p-4">
           <div>
-            <h2 className="font-semibold text-slate-900">Análise por I.A.</h2>
+            <h2 className="font-bold text-slate-900">Análise por I.A.</h2>
             <p className="mt-1 text-xs text-slate-500">
               Prioridade das I.As em cada serviço. A primeira disponível analisa; se ela falhar, a
               seguinte assume e, no fim, as regras locais fazem a análise sem IA.
@@ -383,7 +403,7 @@ export default async function AiSettingsPage({
         <Card className="p-4 lg:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-slate-900">Configurações de API</h2>
+              <h2 className="font-bold text-slate-900">Configurações de API</h2>
               <p className="mt-1 text-xs text-slate-500">
                 Chaves de API dos provedores e a configuração da Microsoft usada pelos chamados e
                 pelas entradas de e-mail e Teams. A chave em uso alimenta a análise por IA; as
@@ -529,7 +549,7 @@ export default async function AiSettingsPage({
         </Card>
 
         <Card className="p-4 lg:col-span-2">
-          <h2 className="font-semibold text-slate-900">Triagem sem IA</h2>
+          <h2 className="font-bold text-slate-900">Triagem sem IA</h2>
           <p className="mt-1 text-xs text-slate-500">
             Todos os chamados continuam sendo classificados pelas regras locais, que não enviam o
             texto para fora do servidor. A IA é apenas um refinamento e pode ser ligada ou desligada

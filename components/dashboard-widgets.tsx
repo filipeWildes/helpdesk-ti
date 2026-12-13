@@ -34,7 +34,7 @@ export function BreakdownCard({
     <Card className="dashboard-card flex h-full flex-col overflow-hidden p-5">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="font-semibold text-slate-900">{title}</h2>
+          <h2 className="font-bold text-slate-900">{title}</h2>
           <p className="text-xs text-slate-500">{hint}</p>
         </div>
         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
@@ -95,7 +95,7 @@ export function SupplyCard({
     <Card className="dashboard-card flex h-full flex-col overflow-y-auto p-5">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="font-semibold text-slate-900">{config.label}</h2>
+          <h2 className="font-bold text-slate-900">{config.label}</h2>
           <p className="text-xs text-slate-500">Estoque, consumo e itens para repor</p>
         </div>
         <span

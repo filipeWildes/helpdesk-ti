@@ -153,7 +153,7 @@ export default async function ProfilePage({
           </dl>
 
           <div className="mt-6 border-t border-slate-200 pt-5">
-            <h2 className="font-semibold text-slate-900">Foto do perfil</h2>
+            <h2 className="font-bold text-slate-900">Foto do perfil</h2>
             <p className="mt-1 text-sm text-slate-500">
               A foto aparece no menu e na sua identificação no sistema. Ao trocar, você vê a
               pré-visualização e pode ajustar o tamanho e o enquadramento.

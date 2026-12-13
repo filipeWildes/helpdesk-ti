@@ -25,8 +25,10 @@ import {
   microsoftConnection,
 } from "./microsoft";
 import { listChannels, listEquipmentByUser } from "./queries";
+import { whatsappMessageHistory } from "./whatsapp";
 import { createTicketDraft, deleteUserDrafts, type TicketDraftPayload } from "./ticket-drafts";
 import {
+  emailOutgoingInstructions,
   getSetting,
   isMicrosoftAutoSyncEnabled,
   microsoftAnalysisMinutes,
@@ -127,17 +129,41 @@ function findSender(email: string): IntakeSender | undefined {
 /**
  * A mensagem já foi lida alguma vez. Vale também para as dispensadas e para as
  * apagadas da lixeira: essas continuam guardadas justamente para a próxima
- * leitura ignorar a mensagem e ela não voltar para a caixa de entrada.
+ * leitura ignorar a mensagem e ela não voltar para a caixa de entrada. O estado
+ * da dispensa vem junto para o Teams saber quando reabrir a conversa.
  */
-function isKnown(userId: number, source: string, externalId: string): boolean {
-  return Boolean(
-    getDb()
-      .prepare(
-        `SELECT 1 FROM microsoft_intake_items
-          WHERE user_id = ? AND source = ? AND external_id = ?`,
-      )
-      .get(userId, source, externalId),
-  );
+function knownItem(
+  userId: number,
+  source: string,
+  externalId: string,
+): { id: number; received_at: string | null; dismissed_at: string } | undefined {
+  return getDb()
+    .prepare(
+      `SELECT id, received_at, dismissed_at FROM microsoft_intake_items
+        WHERE user_id = ? AND source = ? AND external_id = ?`,
+    )
+    .get(userId, source, externalId) as
+    | { id: number; received_at: string | null; dismissed_at: string }
+    | undefined;
+}
+
+/**
+ * Volta a conversa dispensada do Teams para a caixa de entrada: o id da entrada é
+ * o do chat, então uma mensagem nova nele reabre a mesma linha em vez de criar
+ * outra. No WhatsApp cada mensagem já é uma entrada nova.
+ */
+function reopenTeamsItem(item: {
+  id: number;
+  receivedAt: string;
+  subject: string;
+}): void {
+  getDb()
+    .prepare(
+      `UPDATE microsoft_intake_items
+          SET dismissed_at = '', received_at = ?, subject = ?
+        WHERE id = ?`,
+    )
+    .run(item.receivedAt || null, item.subject.slice(0, 200), item.id);
 }
 
 function rememberItem(input: {
@@ -251,7 +277,19 @@ export async function syncMicrosoftIntake(input: {
   const startedAt = new Date().toISOString();
 
   for (const item of items.slice(0, limit)) {
-    if (!item.externalId || isKnown(userId, item.source, item.externalId)) continue;
+    if (!item.externalId) continue;
+    const known = knownItem(userId, item.source, item.externalId);
+    if (known) {
+      // Chat do Teams com mensagem nova depois da dispensa: volta para a lista.
+      const previousAt = Date.parse(known.received_at ?? "");
+      const newer =
+        Boolean(known.dismissed_at) &&
+        (!Number.isFinite(previousAt) || Date.parse(item.receivedAt) > previousAt);
+      if (item.source === "teams" && newer) {
+        reopenTeamsItem({ id: known.id, receivedAt: item.receivedAt, subject: item.subject });
+      }
+      continue;
+    }
     rememberItem({
       userId,
       source: item.source,
@@ -300,7 +338,7 @@ export async function syncWhatsappIntake(input: {
   let created = 0;
   for (const row of rows) {
     const externalId = `wa:${row.id}`;
-    if (isKnown(input.userId, "whatsapp", externalId)) continue;
+    if (knownItem(input.userId, "whatsapp", externalId)) continue;
     rememberItem({
       userId: input.userId,
       source: "whatsapp",
@@ -407,7 +445,11 @@ function accountOwner(userId: number): { email: string; name: string } | undefin
     .get(userId) as { email: string; name: string } | undefined;
 }
 
-/** Texto da mensagem do WhatsApp guardada pelo webhook (`wa:<id>`). */
+/**
+ * Texto que a IA lê no WhatsApp (`wa:<id>`): a conversa inteira do dia da
+ * mensagem, com o que o cliente mandou e o que a equipe enviou. A leitura vem do
+ * código (`whatsappDayConversation`); o prompt das configurações só orienta a análise.
+ */
 function whatsappMessageText(externalId: string): string {
   const id = Number(externalId.replace(/^wa:/, ""));
   if (!Number.isFinite(id) || id <= 0) return "";
@@ -415,10 +457,12 @@ function whatsappMessageText(externalId: string): string {
     .prepare("SELECT phone, name, body FROM whatsapp_messages WHERE id = ?")
     .get(id) as { phone: string; name: string; body: string } | undefined;
   if (!row) return "";
+
+  const history = whatsappMessageHistory(externalId);
   return [
     row.name ? `Contato: ${row.name}` : "",
     row.phone ? `Número: ${row.phone}` : "",
-    row.body,
+    history.text || row.body,
   ]
     .filter(Boolean)
     .join("\n");
@@ -517,7 +561,9 @@ export async function prepareIntakeTicket(input: {
         ? teamsIntakeInstructions()
         : row.source === "whatsapp"
           ? whatsappIntakeInstructions()
-          : microsoftIntakeInstructions(),
+          : row.source === "email-out"
+            ? emailOutgoingInstructions()
+            : microsoftIntakeInstructions(),
     task: row.source === "teams" ? "teams" : row.source === "whatsapp" ? "whatsapp" : "email",
   });
 

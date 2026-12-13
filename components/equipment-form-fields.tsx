@@ -255,7 +255,7 @@ export function EquipmentFormFields({
     <div className="space-y-6">
       <section>
         <div className="mb-3 border-b border-slate-200 pb-2">
-          <h3 className="text-sm font-semibold text-slate-800">{sectionTitles[category]}</h3>
+          <h3 className="text-sm font-bold text-slate-800">{sectionTitles[category]}</h3>
           <p className="mt-0.5 text-xs text-slate-500">
             Identificação, patrimônio e características físicas do item.
           </p>
@@ -353,7 +353,7 @@ export function EquipmentFormFields({
       {assignmentFields.length || notesField || branches.length ? (
         <section>
           <div className="mb-3 border-b border-slate-200 pb-2">
-            <h3 className="text-sm font-semibold text-slate-800">Responsável e setor</h3>
+            <h3 className="text-sm font-bold text-slate-800">Responsável e setor</h3>
             <p className="mt-0.5 text-xs text-slate-500">
               Vinculação do item e observações finais.
             </p>

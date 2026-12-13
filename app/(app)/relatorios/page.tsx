@@ -52,7 +52,7 @@ export default async function ReportsHubPage() {
 
       <Card className="overflow-hidden">
         <div className="border-b border-slate-200 px-5 py-3">
-          <h2 className="font-semibold text-slate-900">Relatórios disponíveis</h2>
+          <h2 className="font-bold text-slate-900">Relatórios disponíveis</h2>
           <p className="text-xs text-slate-500">
             Cada relatório abre com as duas opções: Gerar relatório (Excel com a logo e as cores da
             empresa) e Exportar CSV (dados puros).
@@ -68,7 +68,7 @@ export default async function ReportsHubPage() {
                 <Icon name={report.icon} className="h-5 w-5" />
               </span>
               <div className="min-w-0 flex-1">
-                <h3 className="font-semibold text-slate-900">{report.title}</h3>
+                <h3 className="font-bold text-slate-900">{report.title}</h3>
                 <p className="mt-0.5 text-sm text-slate-600">{report.description}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">

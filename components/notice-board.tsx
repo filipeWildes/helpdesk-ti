@@ -71,7 +71,7 @@ export function NoticeBoard({
   return (
     <Card className={`notice-board notice-board-${tone} overflow-hidden p-0 ${className}`}>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+        <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
           <span className="grid h-6 w-6 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
             <Icon name="alerta" className="h-3.5 w-3.5" />
           </span>

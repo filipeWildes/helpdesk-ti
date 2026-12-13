@@ -144,7 +144,7 @@ export function ListHeader({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
       <div className="min-w-0">
-        <h2 className="font-semibold text-slate-900">{title}</h2>
+        <h2 className="font-bold text-slate-900">{title}</h2>
         {hint ? <p className="text-xs text-slate-500">{hint}</p> : null}
       </div>
       {right ?? (count ? <span className="text-xs text-slate-500">{count}</span> : null)}
@@ -187,7 +187,7 @@ export function StatCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-slate-500">{label}</p>
+          <p className="text-sm font-bold text-slate-700">{label}</p>
           <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">{value}</p>
           {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
         </div>

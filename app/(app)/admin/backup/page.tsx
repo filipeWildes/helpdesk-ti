@@ -198,7 +198,7 @@ export default async function BackupPage({
 
       <div className="grid items-stretch gap-3 lg:grid-cols-2">
         <Card className="h-full p-4">
-          <h2 className="text-sm font-semibold text-slate-900">Conteúdo do banco atual</h2>
+          <h2 className="text-sm font-bold text-slate-900">Conteúdo do banco atual</h2>
           <p className="mt-1 text-xs text-slate-500">
             O arquivo exportado é um JSON com as tabelas do banco — incluindo o histórico de
             logs (`activity_logs`) — e os arquivos enviados codificados. Funciona igual no banco
@@ -231,7 +231,7 @@ export default async function BackupPage({
         </Card>
 
         <Card className="flex h-full flex-col p-4">
-          <h2 className="text-sm font-semibold text-slate-900">Restaurar backup</h2>
+          <h2 className="text-sm font-bold text-slate-900">Restaurar backup</h2>
           <p className="mt-1 text-xs text-slate-500">
             Use apenas um arquivo exportado por este sistema. A restauração substitui os dados
             atuais, inclusive usuários e chamados. Os arquivos enviados só voltam se estiverem
@@ -267,7 +267,7 @@ export default async function BackupPage({
         <Card className="flex h-full flex-col p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-slate-900">Turso</h2>
+              <h2 className="text-sm font-bold text-slate-900">Turso</h2>
               <p className="mt-1 text-xs text-slate-500">
                 Endereço e token do banco libSQL usado na Vercel. Ficam fora do banco, no
                 arquivo <code>data/db-connection.json</code>.
@@ -368,7 +368,7 @@ export default async function BackupPage({
         <Card className="flex h-full flex-col p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-slate-900">Vercel Blob</h2>
+              <h2 className="text-sm font-bold text-slate-900">Vercel Blob</h2>
               <p className="mt-1 text-xs text-slate-500">
                 Guarda as fotos, os prints e os vídeos anexados. O token de gravação{" "}
                 <code>BLOB_READ_WRITE_TOKEN</code> é injetado pela Vercel no ambiente do projeto e
@@ -448,7 +448,7 @@ export default async function BackupPage({
       </div>
 
       <Card className="mt-3 p-4">
-        <h2 className="text-sm font-semibold text-slate-900">Como funciona</h2>
+        <h2 className="text-sm font-bold text-slate-900">Como funciona</h2>
         <ul className="mt-2 space-y-0.5 text-xs text-slate-600">
           <li>• A exportação faz um checkpoint do WAL e salva o banco inteiro, com o log geral.</li>
           <li>• A importação restaura o banco e confere se o histórico de logs está presente.</li>

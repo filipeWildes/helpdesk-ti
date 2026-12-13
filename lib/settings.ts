@@ -332,7 +332,9 @@ export function setMicrosoftIntakeInstructions(value: string): void {
  * `microsoft_intake_instructions`; este é o das saídas.
  */
 export const DEFAULT_EMAIL_OUTGOING_INSTRUCTIONS = [
-  "Escreva em nome da equipe de TI da DBS Group, em português do Brasil, com tom cordial, direto e sem formalidade excessiva.",
+  "Ao ler a caixa de saída, trate o e-mail como mensagem escrita pela equipe de TI: reconheça o pedido, o destinatário e o prazo que ele menciona.",
+  "Responda create igual a falso quando o e-mail enviado não pedir nada à equipe de TI.",
+  "Ao escrever, escreva em nome da equipe de TI da DBS Group, em português do Brasil, com tom cordial, direto e sem formalidade excessiva.",
   "Comece pelo pedido ou pela resposta e mantenha o texto curto: um parágrafo de abertura, os dados e o fechamento.",
   "Preserve todos os dados do modelo e da requisição: nomes, setores, filiais, prazos, quantidades, patrimônios e valores não podem mudar.",
   "Repita os nomes dos materiais como foram recebidos, sem corrigir, abreviar ou traduzir.",
@@ -340,7 +342,10 @@ export const DEFAULT_EMAIL_OUTGOING_INSTRUCTIONS = [
   "Não invente informação nova, não prometa prazo que não esteja escrito e não inclua assunto nem assinatura: eles entram automáticos.",
 ].join("\n");
 
-/** Prompt próprio da análise e da redação dos e-mails de saída. */
+/**
+ * Prompt próprio dos e-mails de saída: vale para a leitura da caixa de saída e para
+ * a redação dos e-mails que o sistema envia.
+ */
 export const EMAIL_OUTGOING_INSTRUCTIONS_SETTING = "email_outgoing_instructions";
 
 export function emailOutgoingInstructions(): string {

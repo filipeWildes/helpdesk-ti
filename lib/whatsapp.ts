@@ -210,6 +210,74 @@ export function saveWhatsappMessage(input: {
     );
 }
 
+/** Início e fim do dia local da mensagem, com o rótulo do dia. */
+function dayBounds(iso: string): { start: string; end: string; day: string } | null {
+  const time = Date.parse(iso);
+  if (Number.isNaN(time)) return null;
+  const date = new Date(time);
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return {
+    start: start.toISOString(),
+    end: end.toISOString(),
+    day: date.toLocaleDateString("pt-BR"),
+  };
+}
+
+/**
+ * Conversa do dia da mensagem: todas as mensagens do mesmo número, recebidas e
+ * enviadas, da meia-noite à meia-noite do dia local. É este texto que a IA lê e
+ * que a tela mostra ao clicar na mensagem. A leitura vem daqui, do código; o
+ * prompt da tela de configurações só dá regras de análise.
+ */
+export function whatsappDayConversation(
+  phone: string,
+  at: string,
+): { day: string; text: string } {
+  const bounds = dayBounds(at);
+  if (!bounds) return { day: "", text: "" };
+
+  const rows = getDb()
+    .prepare(
+      `SELECT received_at, body, COALESCE(direction, 'in') AS direction
+         FROM whatsapp_messages
+        WHERE phone = ? AND received_at >= ? AND received_at < ?
+        ORDER BY received_at, id`,
+    )
+    .all(phone, bounds.start, bounds.end) as Array<{
+    received_at: string;
+    body: string;
+    direction: string;
+  }>;
+
+  const text = rows
+    .map((row) => {
+      const hour = new Date(row.received_at).toLocaleTimeString("pt-BR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      const who = row.direction === "out" ? "Equipe" : "Cliente";
+      return `${who} (${hour}): ${row.body || "(mensagem sem texto)"}`;
+    })
+    .join("\n");
+
+  return { day: bounds.day, text };
+}
+
+/**
+ * Histórico do dia de uma entrada da caixa de entrada (`wa:<id>`). Sem a
+ * mensagem guardada, devolve texto vazio.
+ */
+export function whatsappMessageHistory(externalId: string): { day: string; text: string } {
+  const id = Number(String(externalId).replace(/^wa:/, ""));
+  if (!Number.isFinite(id) || id <= 0) return { day: "", text: "" };
+  const row = getDb()
+    .prepare("SELECT phone, received_at FROM whatsapp_messages WHERE id = ?")
+    .get(id) as { phone: string; received_at: string } | undefined;
+  if (!row) return { day: "", text: "" };
+  return whatsappDayConversation(row.phone, row.received_at);
+}
+
 /** Total de mensagens guardadas, para o resumo da tela. */
 export function whatsappMessageCount(): number {
   const row = getDb().prepare("SELECT COUNT(*) AS total FROM whatsapp_messages").get() as {

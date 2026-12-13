@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth";
+import { isPrimaryAdmin, requireUser, SESSION_IDLE_MINUTES } from "@/lib/auth";
 import {
   countUnreadTickets,
   getLastVisibleTicketId,
@@ -14,6 +14,7 @@ import { TableColumnResize } from "@/components/table-column-resize";
 import { ClickableRows } from "@/components/clickable-rows";
 import { RowNumbers } from "@/components/row-numbers";
 import { FlashToasts } from "@/components/flash-toasts";
+import { SessionIdleLogout } from "@/components/session-idle-logout";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -33,6 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         unreadCount={unreadCount}
       />
       <LiveRefresh />
+      <SessionIdleLogout primary={isPrimaryAdmin(user)} minutes={SESSION_IDLE_MINUTES} />
       <FlashToasts />
       <TicketAlerts role={user.role} initialLastId={initialAlertId} />
       <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8">

@@ -379,7 +379,7 @@ export default async function TicketDetailPage({
           ) : null}
           <Card className="p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
                 Descrição
               </h2>
               {isNew ? renderEditOwnModal("px-3 py-1.5 text-xs") : null}
@@ -440,7 +440,7 @@ export default async function TicketDetailPage({
           <Card id="timeline" className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <div>
-                <h2 className="font-semibold text-slate-900">Conversa</h2>
+                <h2 className="font-bold text-slate-900">Conversa</h2>
                 <p className="text-xs text-slate-500">
                   {messages.length} {messages.length === 1 ? "interação" : "interações"}
                   {staff ? " · inclui notas internas" : ""}
@@ -531,7 +531,7 @@ export default async function TicketDetailPage({
 
           {isAdmin && events.length ? (
             <Card className="p-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
                 Histórico de alterações
               </h2>
               <ol className="mt-4 space-y-3">
@@ -557,7 +557,7 @@ export default async function TicketDetailPage({
         {isNew ? null : (
         <aside className="space-y-6">
           <Card className="p-5">
-            <h2 className="text-sm font-semibold text-slate-900">Ações do chamado</h2>
+            <h2 className="text-sm font-bold text-slate-900">Ações do chamado</h2>
             <p className="mt-1 text-xs text-slate-500">
               Assuma o atendimento para liberar a edição das propriedades.
             </p>
@@ -953,7 +953,7 @@ export default async function TicketDetailPage({
 
           {isAdmin ? (
             <Card className="p-5">
-              <h2 className="text-sm font-semibold text-slate-900">SLA</h2>
+              <h2 className="text-sm font-bold text-slate-900">SLA</h2>
               <dl className="mt-3 space-y-3 text-sm">
                 <div>
                   <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">

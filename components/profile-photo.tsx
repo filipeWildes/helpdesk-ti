@@ -232,7 +232,7 @@ export function ProfilePhoto({
           >
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900">Trocar foto</h2>
+                <h2 className="text-lg font-bold text-slate-900">Trocar foto</h2>
                 <p className="mt-1 text-sm text-slate-500">
                   Escolha a imagem, ajuste o tamanho e arraste para enquadrar.
                 </p>

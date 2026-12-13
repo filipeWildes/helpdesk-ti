@@ -145,7 +145,7 @@ export default async function WhatsappSettingsPage({
         <Card className="h-full p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-slate-900">Endereço de retorno de chamada</h2>
+              <h2 className="font-bold text-slate-900">Endereço de retorno de chamada</h2>
               <p className="mt-1 text-xs text-slate-500">
                 É o endereço do site que a Meta “bate” quando um cliente manda mensagem para o
                 número. Ela faz um <code>POST</code> em <code>{WHATSAPP_WEBHOOK_PATH}</code> com o
@@ -176,8 +176,7 @@ export default async function WhatsappSettingsPage({
                 <input
                   id="whatsapp-callback-url"
                   name="callback_url"
-                  defaultValue={fixed}
-                  placeholder={detected}
+                  defaultValue={callbackUrl}
                   autoComplete="off"
                   spellCheck={false}
                   className={`${inputClass} min-w-0 flex-1 font-mono text-xs`}
@@ -200,9 +199,10 @@ export default async function WhatsappSettingsPage({
             <p id="whatsapp-callback-help" className="mt-1 text-xs text-slate-500">
               {primary ? (
                 <>
-                  Em branco, vale o host do acesso em curso. O endereço fixo evita recadastrar o
-                  webhook quando o domínio muda; precisa terminar com{" "}
-                  <code>{WHATSAPP_WEBHOOK_PATH}</code>.{" "}
+                  O campo já traz o endereço em uso
+                  {fixed ? " (fixado)" : " (o host do acesso em curso)"}. Copie daqui para o painel
+                  da Meta. O endereço precisa terminar com{" "}
+                  <code>{WHATSAPP_WEBHOOK_PATH}</code>; salvar o valor fixa o endereço.{" "}
                 </>
               ) : (
                 <>Somente o administrador primário altera este endereço. </>
@@ -259,7 +259,7 @@ export default async function WhatsappSettingsPage({
 
           <section className="mt-4 border-t border-slate-100 pt-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <h3 className="font-semibold text-slate-900">Teste de verificação</h3>
+              <h3 className="font-bold text-slate-900">Teste de verificação</h3>
               {verificacao === "ok" ? (
                 <span className={`${cellTag} bg-emerald-50 text-emerald-700 ring-emerald-200`}>
                   Aprovado
@@ -308,7 +308,7 @@ export default async function WhatsappSettingsPage({
         <Card className="flex h-full flex-col p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-slate-900">Credenciais do envio</h2>
+              <h2 className="font-bold text-slate-900">Credenciais do envio</h2>
               <p className="mt-1 text-xs text-slate-500">
                 Dados do aplicativo da Meta usados para enviar mensagens pelo site. O token de
                 acesso permanente sai do Usuário do sistema, no Business Suite, com as permissões{" "}
@@ -409,7 +409,7 @@ export default async function WhatsappSettingsPage({
 
           <section className="mt-auto border-t border-slate-100 pt-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <h3 className="font-semibold text-slate-900">Teste de envio</h3>
+              <h3 className="font-bold text-slate-900">Teste de envio</h3>
               <span
                 className={`${cellTag} ${
                   ready
@@ -428,7 +428,7 @@ export default async function WhatsappSettingsPage({
       <Card className="mt-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-semibold text-slate-900">Prompt da análise das mensagens</h2>
+            <h2 className="font-bold text-slate-900">Prompt da análise das mensagens</h2>
             <p className="mt-1 text-xs text-slate-500">
               Vale para a caixa de entrada do módulo WhatsApp: o que conta como pedido, o que
               ignorar e como preencher o chamado. A mensagem analisada é tratada como dado.

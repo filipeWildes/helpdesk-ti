@@ -9,11 +9,19 @@ const TABLE_CLASS =
 const HEAD_CLASS = "text-left text-xs font-semibold uppercase tracking-wide text-slate-500";
 
 /**
- * Tabela dos e-mails dispensados, no padrão das listas do sistema: quadro com
- * rolagem própria, Nº, colunas ordenáveis e ação em ícone. Restaurar devolve a
- * mensagem para a caixa de entrada; nada é apagado.
+ * Tabela das entradas dispensadas (e-mail, Teams e WhatsApp), no padrão das
+ * listas do sistema: quadro com rolagem própria, Nº, colunas ordenáveis e ação em
+ * ícone. Restaurar devolve a mensagem para a caixa de entrada; nada é apagado.
  */
-export function IntakeDismissedTable({ items }: { items: DismissedIntakeItem[] }) {
+export function IntakeDismissedTable({
+  items,
+  source = "email",
+}: {
+  items: DismissedIntakeItem[];
+  /** Canal da lixeira: decide a caixa de retorno e o texto das ações. */
+  source?: "email" | "teams" | "whatsapp";
+}) {
+  const channel = source === "teams" ? "chat" : source === "whatsapp" ? "conversa" : "e-mail";
   return (
     <div className="table-scroll table-fill overflow-x-auto">
       <table data-columns-table className={TABLE_CLASS}>
@@ -69,6 +77,7 @@ export function IntakeDismissedTable({ items }: { items: DismissedIntakeItem[] }
                 <div className="flex flex-nowrap items-center gap-1.5">
                   <form action={restoreDismissedIntakeItemAction}>
                     <input type="hidden" name="id" value={item.id} />
+                    <input type="hidden" name="origem" value={source} />
                     <button
                       type="submit"
                       title="Restaurar para a caixa de entrada"
@@ -80,12 +89,12 @@ export function IntakeDismissedTable({ items }: { items: DismissedIntakeItem[] }
                   </form>
                   <ConfirmAction
                     action={purgeDismissedIntakeItemAction}
-                    fields={{ id: item.id }}
+                    fields={{ id: item.id, origem: source }}
                     label="Excluir definitivamente"
                     title="Excluir definitivamente"
                     description={item.subject}
                     confirmLabel="Excluir definitivamente"
-                    warning="O e-mail dispensado sai da lixeira e não volta para a caixa de entrada nem é lido de novo nas próximas verificações."
+                    warning={`A ${channel} dispensada sai da lixeira e não volta para a caixa de entrada nem é lida de novo nas próximas verificações.`}
                     iconOnly
                     triggerClassName="grid h-8 w-8 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 shadow-sm transition hover:border-rose-300 hover:bg-rose-100"
                   />

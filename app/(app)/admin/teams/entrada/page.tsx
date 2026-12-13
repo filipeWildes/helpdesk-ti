@@ -50,7 +50,7 @@ export default async function TeamsInboxPage({
               SUM(CASE WHEN ticket_id IS NULL THEN 1 ELSE 0 END) AS pending,
               COUNT(*) AS read
          FROM microsoft_intake_items
-        WHERE user_id = ? AND source = 'teams'`,
+        WHERE user_id = ? AND source = 'teams' AND dismissed_at = ''`,
     )
     .get(user.id) as unknown as IntakeTotalsRow;
 
@@ -84,6 +84,13 @@ export default async function TeamsInboxPage({
         1:1 do Teams ainda está em ajustes: as conversas podem demorar a aparecer e a análise
         pode falhar. Use a caixa de entrada de e-mails enquanto o módulo não fica pronto.
       </div>
+
+      {ok === "dispensado" ? (
+        <div className="alert-inline alert-inline-success">
+          Conversa dispensada. Ela saiu da lista e está na Lixeira do Teams, no menu do módulo, de
+          onde pode voltar. Também volta quando chegar uma mensagem nova no mesmo chat.
+        </div>
+      ) : null}
 
       {erro === "entrada" ? (
         <div className="alert-inline alert-inline-error">
@@ -157,7 +164,7 @@ export default async function TeamsInboxPage({
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-wrap items-start gap-2 border-b border-slate-200 px-5 py-3">
           <div className="min-w-0 flex-1">
-            <h2 className="font-semibold text-slate-900">Últimas entradas analisadas</h2>
+            <h2 className="font-bold text-slate-900">Últimas entradas analisadas</h2>
             <p className="text-xs text-slate-500">
               Cada linha mostra o chat lido e o chamado aberto (quando houve). “Gerar chamado”
               manda a IA ler o chat todo e o histórico e abre o modal do chamado com a análise.
@@ -194,6 +201,7 @@ export default async function TeamsInboxPage({
         <IntakeEntriesTable
           items={items}
           canGenerate={canGenerate}
+          canDismiss={canGenerate}
           emptyTitle={q || situacao ? "Nenhum chat para esta busca" : "Nenhum chat do Teams analisado ainda"}
           emptyDescription={
             q || situacao

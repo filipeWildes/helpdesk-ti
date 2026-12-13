@@ -38,12 +38,18 @@ export const TEAMS_INBOX_PATH = "/admin/teams/entrada";
 /** Configurações do Teams, no modelo das Configurações de e-mail. */
 export const TEAMS_SETTINGS_PATH = "/admin/teams/configuracoes";
 
+/** Chats dispensados do Teams: saíram da caixa de entrada sem abrir chamado. */
+export const TEAMS_DISMISSED_PATH = "/admin/teams/dispensados";
+
 /** Módulo WhatsApp: a caixa de entrada das mensagens recebidas pela Meta. */
 export const WHATSAPP_PATH = "/admin/whatsapp";
 export const WHATSAPP_INBOX_PATH = "/admin/whatsapp/entrada";
 
 /** Configurações de I.A., onde ficam as credenciais do Microsoft Graph. */
 export const AI_SETTINGS_PATH = "/admin/configuracoes/ia";
+
+/** Conversas dispensadas do WhatsApp: saíram da caixa de entrada sem abrir chamado. */
+export const WHATSAPP_DISMISSED_PATH = "/admin/whatsapp/dispensados";
 
 /** Configurações do WhatsApp: endereço de retorno de chamada e mensagens recebidas. */
 export const WHATSAPP_SETTINGS_PATH = "/admin/configuracoes/whatsapp";

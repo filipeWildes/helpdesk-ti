@@ -67,13 +67,16 @@ export function IntakeEntriesTable({
   items,
   canGenerate,
   canDismiss = false,
+  showSource = true,
   emptyTitle,
   emptyDescription,
 }: {
   items: IntakeEntryRow[];
   canGenerate: boolean;
-  /** O botão Dispensar aparece só na caixa de entrada de e-mails. */
+  /** O botão Dispensar aparece nas caixas de entrada de e-mail, Teams e WhatsApp. */
   canDismiss?: boolean;
+  /** A coluna Origem sai nas telas de um canal só, onde ela é a mesma em toda linha. */
+  showSource?: boolean;
   emptyTitle: string;
   emptyDescription: string;
 }) {
@@ -89,9 +92,11 @@ export function IntakeEntriesTable({
             <th data-column="numero" className="w-16 px-3 py-3 text-center">
               Nº
             </th>
-            <th data-column="origem" className="px-3 py-3">
-              Origem
-            </th>
+            {showSource ? (
+              <th data-column="origem" className="px-3 py-3">
+                Origem
+              </th>
+            ) : null}
             <th data-column="mensagem" className="px-5 py-3">
               Mensagem
             </th>
@@ -118,24 +123,32 @@ export function IntakeEntriesTable({
                 >
                   {index + 1}
                 </td>
-                <td data-column="origem" className="whitespace-nowrap px-3 py-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                    {item.source === "teams"
-                      ? "Teams"
-                      : item.source === "whatsapp"
-                        ? "WhatsApp"
-                        : item.source === "email-out"
-                          ? "Caixa de saída"
-                          : "E-mail"}
-                  </span>
-                </td>
+                {showSource ? (
+                  <td data-column="origem" className="whitespace-nowrap px-3 py-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                      {item.source === "teams"
+                        ? "Teams"
+                        : item.source === "whatsapp"
+                          ? "WhatsApp"
+                          : item.source === "email-out"
+                            ? "Caixa de saída"
+                            : "E-mail"}
+                    </span>
+                  </td>
+                ) : null}
                 <td data-column="mensagem" className="max-w-[26rem] px-5 py-2">
-                  {body ? (
+                  {body || item.source === "whatsapp" ? (
                     <IntakeMessageModal
                       subject={item.subject}
                       sender={sender}
                       receivedAt={item.received_at ?? ""}
                       body={body}
+                      // No WhatsApp a janela mostra a conversa do dia, lida na hora.
+                      historyUrl={
+                        item.source === "whatsapp"
+                          ? `/api/whatsapp/history?id=${item.id}`
+                          : undefined
+                      }
                       label={
                         item.source === "whatsapp"
                           ? "do WhatsApp"
@@ -211,6 +224,7 @@ export function IntakeEntriesTable({
                       {canDismiss ? (
                         <form action={dismissIntakeItemAction}>
                           <input type="hidden" name="id" value={item.id} />
+                          <input type="hidden" name="origem" value={item.source} />
                           <PendingSubmit
                             className="grid h-8 w-8 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 shadow-sm transition hover:border-rose-300 hover:bg-rose-100"
                             icon="fechar"

@@ -24,7 +24,7 @@ export default async function LoginPage() {
         </div>
 
         <div className="relative max-w-md">
-          <h2 className="text-3xl font-semibold leading-tight tracking-tight">
+          <h2 className="text-3xl font-bold leading-tight tracking-tight">
             Centralize chamados, filas e prazos em um só lugar.
           </h2>
           <ul className="mt-8 space-y-4 text-sm text-slate-300">

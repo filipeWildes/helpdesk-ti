@@ -19,8 +19,10 @@ import {
   EMAIL_INBOX_PATH,
   EMAIL_OUTBOX_PATH,
   EMAIL_SETTINGS_PATH,
+  TEAMS_DISMISSED_PATH,
   TEAMS_INBOX_PATH,
   TEAMS_SETTINGS_PATH,
+  WHATSAPP_DISMISSED_PATH,
   WHATSAPP_INBOX_PATH,
 } from "../routes";
 import {
@@ -206,6 +208,19 @@ function inboxPath(
   return EMAIL_INBOX_PATH;
 }
 
+/** Origem vinda do formulário, restrita aos canais com lixeira própria. */
+function dismissedSource(value: FormDataEntryValue | null): "email" | "teams" | "whatsapp" {
+  const raw = String(value ?? "");
+  return raw === "teams" || raw === "whatsapp" ? raw : "email";
+}
+
+/** Lixeira de dispensados de cada canal. */
+function dismissedPath(source: "email" | "teams" | "whatsapp"): string {
+  if (source === "teams") return TEAMS_DISMISSED_PATH;
+  if (source === "whatsapp") return WHATSAPP_DISMISSED_PATH;
+  return EMAIL_DISMISSED_PATH;
+}
+
 /**
  * Prepara o chamado da entrada: a IA lê a mensagem e todo o histórico de
  * respostas e encaminhamentos relacionados (e-mail) ou do chat 1:1 (Teams) e
@@ -256,45 +271,54 @@ export async function generateIntakeTicketAction(formData: FormData): Promise<vo
 }
 
 /**
- * Dispensa a entrada da caixa de entrada de e-mails: a mensagem sai da lista sem
- * abrir chamado e passa a aparecer em E-mail dispensados, de onde pode voltar.
+ * Dispensa a entrada da caixa de entrada: a mensagem sai da lista sem abrir
+ * chamado. No e-mail ela passa a aparecer em E-mail dispensados, de onde pode
+ * voltar; no WhatsApp e no Teams fica fora da lista até chegar mensagem nova.
  */
 export async function dismissIntakeItemAction(formData: FormData): Promise<void> {
   const user = await requireUser();
   if (user.role === "solicitante") redirect("/chamados");
   const id = Number(formData.get("id") ?? 0);
+  const origem = String(formData.get("origem") ?? "email");
+  const inbox = inboxPath(
+    origem === "whatsapp" || origem === "teams" || origem === "email-out" ? origem : "email",
+  );
   const done = dismissIntakeItem({ userId: user.id, itemId: id });
 
   revalidatePath(EMAIL_INBOX_PATH);
+  revalidatePath(TEAMS_INBOX_PATH);
+  revalidatePath(WHATSAPP_INBOX_PATH);
   revalidatePath(EMAIL_DISMISSED_PATH);
-  redirect(
-    done
-      ? EMAIL_INBOX_PATH + "?ok=dispensado"
-      : EMAIL_INBOX_PATH + "?erro=entrada&motivo=registro",
-  );
+  redirect(done ? inbox + "?ok=dispensado" : inbox + "?erro=entrada&motivo=registro");
 }
 
-/** Devolve a entrada dispensada para a caixa de entrada de e-mails. */
+/** Devolve a entrada dispensada para a caixa de entrada do canal de origem. */
 export async function restoreDismissedIntakeItemAction(formData: FormData): Promise<void> {
   const user = await requireUser();
+  const source = dismissedSource(formData.get("origem"));
+  const dismissed = dismissedPath(source);
   if (user.role !== "admin") redirect(EMAIL_INBOX_PATH);
   const id = Number(formData.get("id") ?? 0);
   restoreDismissedIntakeItem({ userId: user.id, itemId: id });
 
   revalidatePath(EMAIL_INBOX_PATH);
-  revalidatePath(EMAIL_DISMISSED_PATH);
-  redirect(EMAIL_DISMISSED_PATH + "?ok=restaurado");
+  revalidatePath(TEAMS_INBOX_PATH);
+  revalidatePath(WHATSAPP_INBOX_PATH);
+  revalidatePath(dismissed);
+  redirect(dismissed + "?ok=restaurado");
 }
 
-/** Exclui definitivamente um e-mail dispensado; ele não volta para a caixa de entrada. */
+/** Exclui definitivamente uma entrada dispensada; ela não volta para a caixa de entrada. */
 export async function purgeDismissedIntakeItemAction(formData: FormData): Promise<void> {
   const user = await requireUser();
+  const source = dismissedSource(formData.get("origem"));
+  const dismissed = dismissedPath(source);
   if (user.role !== "admin") redirect(EMAIL_INBOX_PATH);
   const id = Number(formData.get("id") ?? 0);
   purgeDismissedIntakeItem({ userId: user.id, itemId: id });
 
-  revalidatePath(EMAIL_DISMISSED_PATH);
-  redirect(EMAIL_DISMISSED_PATH + "?ok=excluido");
+  revalidatePath(dismissed);
+  redirect(dismissed + "?ok=excluido");
 }
 
 /** Lê as entradas novas agora e registra na lista; a página mostra o resumo. */

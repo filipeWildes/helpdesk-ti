@@ -161,7 +161,7 @@ export function EmailPreviewPanel({
 
       <div>
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-900">Prévia da mensagem</h3>
+          <h3 className="text-sm font-bold text-slate-900">Prévia da mensagem</h3>
           <span className="text-xs text-slate-500">
             É este o corpo enviado; a edição preserva imagens e tabelas.
           </span>
@@ -179,7 +179,7 @@ export function EmailPreviewPanel({
 
       {message.attachments.length ? (
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">Anexos</h3>
+          <h3 className="text-sm font-bold text-slate-900">Anexos</h3>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {message.attachments.map((attachment) => (
               <li key={attachment.id}>
@@ -200,7 +200,7 @@ export function EmailPreviewPanel({
 
       <div>
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-900">Itens da requisição</h3>
+          <h3 className="text-sm font-bold text-slate-900">Itens da requisição</h3>
           <span className="text-xs text-slate-500">
             {message.items_count} {message.items_count === 1 ? "item" : "itens"} ·{" "}
             {message.items_quantity} unidade(s)

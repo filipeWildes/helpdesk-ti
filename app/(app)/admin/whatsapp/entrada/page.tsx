@@ -41,7 +41,7 @@ export default async function WhatsappInboxPage({
       `SELECT SUM(CASE WHEN ticket_id IS NOT NULL THEN 1 ELSE 0 END) AS tickets,
               SUM(CASE WHEN ticket_id IS NULL THEN 1 ELSE 0 END) AS pending
          FROM microsoft_intake_items
-        WHERE user_id = ? AND source = 'whatsapp'`,
+        WHERE user_id = ? AND source = 'whatsapp' AND dismissed_at = ''`,
     )
     .get(user.id) as unknown as IntakeTotalsRow;
 
@@ -70,6 +70,13 @@ export default async function WhatsappInboxPage({
         title="Caixa de entrada do WhatsApp"
         subtitle="A IA lê as mensagens recebidas pelo WhatsApp e prepara os chamados para você conferir."
       />
+
+      {ok === "dispensado" ? (
+        <div className="alert-inline alert-inline-success">
+          Conversa dispensada. Ela saiu da lista e está na Lixeira do WhatsApp, no menu do módulo,
+          de onde pode voltar. Também volta quando o contato mandar uma mensagem nova.
+        </div>
+      ) : null}
 
       {erro === "entrada" ? (
         <div className="alert-inline alert-inline-error">
@@ -118,7 +125,6 @@ export default async function WhatsappInboxPage({
           <ColumnPicker
             columns={[
               { key: "numero", label: "Nº" },
-              { key: "origem", label: "Origem" },
               { key: "mensagem", label: "Mensagem" },
               { key: "chamado", label: "Chamado" },
               { key: "quando", label: "Quando" },
@@ -139,7 +145,7 @@ export default async function WhatsappInboxPage({
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <ListHeader
           title="Últimas entradas analisadas"
-          hint="Cada linha mostra a mensagem recebida e o chamado aberto (quando houve). “Gerar chamado” manda a IA ler a mensagem e abre o modal do chamado."
+          hint="Cada linha mostra a conversa do dia e o chamado aberto (quando houve). O clique na mensagem abre o histórico do dia; “Gerar chamado” manda a IA ler esse histórico e abre o modal do chamado."
           count={`${items.length} ${items.length === 1 ? "entrada" : "entradas"}`}
           right={
             <div className="flex flex-wrap items-center gap-2">
@@ -164,6 +170,8 @@ export default async function WhatsappInboxPage({
         <IntakeEntriesTable
           items={items}
           canGenerate={canGenerate}
+          canDismiss={canGenerate}
+          showSource={false}
           emptyTitle={q || situacao ? "Nenhuma mensagem para esta busca" : "Nenhuma mensagem analisada ainda"}
           emptyDescription={
             q || situacao

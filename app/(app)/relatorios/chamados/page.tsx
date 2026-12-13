@@ -27,7 +27,7 @@ function BreakdownTable({ title, items }: { title: string; items: Breakdown[] })
   return (
     <Card className="overflow-hidden">
       <div className="border-b border-slate-200 px-5 py-3">
-        <h2 className="font-semibold text-slate-900">{title}</h2>
+        <h2 className="font-bold text-slate-900">{title}</h2>
         <p className="text-xs text-slate-500">{total} chamados no período</p>
       </div>
       {items.length ? (
@@ -133,7 +133,7 @@ export default async function ReportsPage({
       <Card className="mt-6 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
           <div>
-            <h2 className="font-semibold text-slate-900">Últimos chamados do período</h2>
+            <h2 className="font-bold text-slate-900">Últimos chamados do período</h2>
             <p className="text-xs text-slate-500">Prévia das 8 aberturas mais recentes.</p>
           </div>
         </div>

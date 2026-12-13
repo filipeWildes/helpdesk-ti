@@ -60,7 +60,8 @@ export default async function EmailDraftsPage({
         subtitle={`${all.length} ${all.length === 1 ? "prévia salva" : "prévias salvas"} · revise, ajuste e envie quando estiver pronto.`}
       />
 
-      {ok && OK_MESSAGES[ok] ? (
+      {/* Com a prévia aberta, o aviso já aparece na caixa flutuante do modal. */}
+      {ok && OK_MESSAGES[ok] && !(previewId > 0 && ok === "gerado") ? (
         <div className="alert-inline alert-inline-success">{OK_MESSAGES[ok]}</div>
       ) : null}
 
@@ -90,7 +91,7 @@ export default async function EmailDraftsPage({
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
           <div>
-            <h2 className="font-semibold text-slate-900">Prévias aguardando envio</h2>
+            <h2 className="font-bold text-slate-900">Prévias aguardando envio</h2>
             <p className="text-xs text-slate-500">
               Clique no olho para abrir a prévia em modal e editar o texto gerado pela IA.
             </p>

@@ -13,7 +13,7 @@ const DB_FILE = path.join(DATA_DIR, "helpdesk.db");
  * passo condicionado à versão (`if (version < 3) ...`) e incrementar esta constante.
  * O controle fica no `PRAGMA user_version`, gravado dentro da mesma transação da migração.
  */
-const SCHEMA_VERSION = 54;
+const SCHEMA_VERSION = 55;
 
 type GlobalWithDb = typeof globalThis & { __helpdeskDb?: DatabaseSync };
 const globalRef = globalThis as GlobalWithDb;
@@ -216,6 +216,7 @@ function migrate(db: DatabaseSync) {
     if (version < 52) upgradeToV52(db);
     if (version < 53) upgradeToV53(db);
     if (version < 54) upgradeToV54(db);
+    if (version < 55) upgradeToV55(db);
     markSchemaVersion(db, SCHEMA_VERSION);
     db.exec("COMMIT");
   } catch (error) {
@@ -675,7 +676,8 @@ function createSchema(db: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
-      expires_at TEXT NOT NULL
+      expires_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL DEFAULT ''
     );
 
     CREATE TABLE IF NOT EXISTS form_fields (
@@ -2113,6 +2115,18 @@ function upgradeToV47(db: DatabaseSync) {
 function upgradeToV53(db: DatabaseSync) {
   if (tableExists(db, "whatsapp_messages") && !columnExists(db, "whatsapp_messages", "direction")) {
     db.exec("ALTER TABLE whatsapp_messages ADD COLUMN direction TEXT NOT NULL DEFAULT 'in'");
+  }
+}
+
+/**
+ * v55 — última atividade da sessão.
+ *
+ * `sessions.last_seen_at` guarda o último pedido autenticado. Sem ele, a sessão só
+ * terminava pelo prazo de 7 dias, e não por inatividade.
+ */
+function upgradeToV55(db: DatabaseSync) {
+  if (tableExists(db, "sessions") && !columnExists(db, "sessions", "last_seen_at")) {
+    db.exec("ALTER TABLE sessions ADD COLUMN last_seen_at TEXT NOT NULL DEFAULT ''");
   }
 }
 

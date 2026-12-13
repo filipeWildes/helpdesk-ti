@@ -21,12 +21,15 @@ export type ServiceStatusItem = {
   description: string;
   status: string;
   tone?: ServiceStatusTone;
+  /** Botões da linha, na coluna Ações (teste, ativar/desativar). */
+  action?: ReactNode;
 };
 
 export function ServiceStatus({
   title = "Status do serviço",
   description,
   items,
+  summary,
   note,
   footer,
   className = "p-4 lg:col-span-2",
@@ -35,14 +38,19 @@ export function ServiceStatus({
   title?: string;
   description: string;
   items: ServiceStatusItem[];
+  /** Bloco compacto abaixo da lista (ex.: prioridades por serviço). */
+  summary?: ReactNode;
   note?: string;
   /** Botões do quadro, fora da lista e alinhados à direita. */
   footer?: ReactNode;
   className?: string;
 }) {
+  // A coluna Ações só entra quando alguma linha tem botões.
+  const hasActions = items.some((item) => Boolean(item.action));
+
   return (
-    <Card className={className}>
-      <h2 className="font-semibold text-slate-900">{title}</h2>
+    <Card className={`flex flex-col ${className}`}>
+      <h2 className="font-bold text-slate-900">{title}</h2>
       <p className="mt-1 text-xs text-slate-500">{description}</p>
 
       <div className="mt-3 overflow-hidden rounded-xl border border-slate-200">
@@ -53,6 +61,7 @@ export function ServiceStatus({
                 <th className="px-3 py-2">Nome</th>
                 <th className="w-full px-3 py-2">Descrição do serviço</th>
                 <th className="px-3 py-2">Status</th>
+                {hasActions ? <th className="px-3 py-2 text-right">Ações</th> : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -63,8 +72,21 @@ export function ServiceStatus({
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-600">{item.description}</td>
                   <td className="whitespace-nowrap px-3 py-2">
-                    <span className={`${cellTag} ${TONES[item.tone ?? "ok"]}`}>{item.status}</span>
+                    {/* Largura fixa: todas as caixas de status da coluna ficam do mesmo tamanho. */}
+                    <span
+                      title={item.status}
+                      className={`${cellTag} w-40 ${TONES[item.tone ?? "ok"]}`}
+                    >
+                      <span className="min-w-0 truncate">{item.status}</span>
+                    </span>
                   </td>
+                  {hasActions ? (
+                    <td className="whitespace-nowrap px-3 py-2">
+                      <div className="flex flex-nowrap items-center justify-end gap-1">
+                        {item.action}
+                      </div>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
@@ -72,11 +94,14 @@ export function ServiceStatus({
         </div>
       </div>
 
-      {footer ? (
-        <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{footer}</div>
-      ) : null}
+      {summary}
 
       {note ? <p className="mt-3 text-xs text-slate-500">{note}</p> : null}
+
+      {/* `mt-auto`: o rodapé fica no fundo da caixa, mesmo com a lista mais curta. */}
+      {footer ? (
+        <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-3">{footer}</div>
+      ) : null}
     </Card>
   );
 }

@@ -36,6 +36,7 @@ import {
   labelClass,
 } from "@/components/ui";
 import { EmailBodyEditor } from "@/components/email/rich-editor";
+import { CollapsibleNote } from "@/components/collapsible-note";
 import { ServiceStatus } from "@/components/service-status";
 
 const OK_MESSAGES: Record<string, string> = {
@@ -50,7 +51,7 @@ const OK_MESSAGES: Record<string, string> = {
   instrucoes:
     "Prompt da análise dos e-mails salvo. A IA passa a usá-lo ao ler os e-mails.",
   "instrucoes-saida":
-    "Prompt da análise das saídas de e-mail salvo. A IA passa a usá-lo ao escrever os e-mails.",
+    "Prompt da análise das saídas de e-mail salvo. A IA passa a usá-lo ao ler a caixa de saída e ao escrever os e-mails.",
   intervalo: "Intervalo entre análises salvo. Com a análise automática ligada, uma verificação roda no máximo uma vez a cada intervalo.",
 };
 
@@ -126,11 +127,11 @@ export default async function EmailSettingsPage({
 
       <div className="grid items-stretch gap-3 lg:grid-cols-2">
         <ServiceStatus
-          description="Resumo do envio de e-mails: se o Microsoft Graph autentica, qual endereço remetente está salvo e quantos modelos estão cadastrados."
+          description="Resumo do envio de e-mails: se o Microsoft Graph autentica com as credenciais salvas."
           items={[
             {
               name: "Microsoft Graph",
-              description: "Login e permissões usados para ler a caixa de entrada e enviar.",
+              description: "Login e permissões usados para ler as caixas e enviar e-mails.",
               status: graph.ok
                 ? "Autenticando"
                 : credentials.configured
@@ -138,53 +139,28 @@ export default async function EmailSettingsPage({
                   : "Sem credenciais",
               tone: graph.ok ? "ok" : credentials.configured ? "error" : "warn",
             },
-            {
-              name: "Remetente",
-              description: "Endereço usado nos envios pelo administrador primário.",
-              status: credentials.sender || "Sem remetente",
-              tone: credentials.sender ? "ok" : "warn",
-            },
-            {
-              name: "Modelos de e-mail",
-              description: "Assuntos, corpos e destinatários cadastrados.",
-              status: `${types.length} modelo(s)`,
-              tone: types.length ? "ok" : "warn",
-            },
-            {
-              name: "Intervalo de análise",
-              description: "Tempo mínimo entre duas leituras da caixa de entrada.",
-              status: `${minutos} min`,
-              tone: "ok",
-            },
           ]}
-          note="Sem o Graph autenticando, o envio de e-mails fica bloqueado. As credenciais ficam em Administração → Configurações → I.A."
+          note={
+            credentials.configured
+              ? graph.ok
+                ? "Como este status é verificado: ao abrir esta tela, o sistema pede um token de acesso ao Microsoft Graph com o ID do diretório, o ID do aplicativo e o segredo salvos em Administração → Configurações → I.A. Quando o token volta, o status fica “Autenticando”. O resultado é guardado por 5 minutos; salvar as credenciais de novo descarta o resultado e a próxima abertura verifica outra vez."
+                : `Como este status é verificado: ao abrir esta tela, o sistema pede um token de acesso ao Microsoft Graph com as credenciais salvas em Administração → Configurações → I.A. A recusa foi: ${graph.error || "motivo não informado"}. O resultado é guardado por 5 minutos.`
+              : "Este status é verificado pelo login no Microsoft Graph. Sem credenciais salvas, não há o que verificar: cadastre-as em Administração → Configurações → I.A. Sem o Graph autenticando, o envio de e-mails fica bloqueado."
+          }
         />
 
         <Card className="h-full p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-slate-900">E-mail remetente</h2>
-              <p className="mt-1 text-xs text-slate-500">
+              <h2 className="font-bold text-slate-900">E-mail remetente</h2>
+              <CollapsibleNote>
                 O administrador primário envia por este endereço e é o único que pode alterá-lo.
                 Os demais administradores não editam o campo e enviam com o e-mail do próprio
                 cadastro (o seu é{" "}
                 <span className="font-medium">{admin.email || "não informado"}</span>). Conta
                 sem e-mail no cadastro não envia: este endereço não é usado como reserva.
-              </p>
+              </CollapsibleNote>
             </div>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                graph.ok
-                  ? "bg-emerald-50 text-emerald-700"
-                  : "bg-amber-50 text-amber-700"
-              }`}
-            >
-              {graph.ok
-                ? "Graph autenticando"
-                : credentials.configured
-                  ? "Graph não autenticou"
-                  : "Graph não configurado"}
-            </span>
           </div>
 
           <form action={saveEmailSenderAction} className="mt-4 space-y-3">
@@ -192,26 +168,36 @@ export default async function EmailSettingsPage({
               <label className={labelClass} htmlFor="email-sender">
                 E-mail remetente
               </label>
-              {senderEditable ? (
-                <input
-                  id="email-sender"
-                  name="sender"
-                  type="email"
-                  required
-                  defaultValue={credentials.sender}
-                  placeholder="ti@empresa.br"
-                  className={inputClass}
-                />
-              ) : (
-                <input
-                  id="email-sender"
-                  type="email"
-                  disabled
-                  defaultValue={credentials.sender}
-                  placeholder="Não configurado"
-                  className={`${inputClass} cursor-not-allowed bg-slate-50 text-slate-500`}
-                />
-              )}
+              <div className="flex flex-wrap items-start gap-2">
+                <div className="min-w-0 flex-1 basis-64">
+                  {senderEditable ? (
+                    <input
+                      id="email-sender"
+                      name="sender"
+                      type="email"
+                      required
+                      defaultValue={credentials.sender}
+                      placeholder="ti@empresa.br"
+                      className={inputClass}
+                    />
+                  ) : (
+                    <input
+                      id="email-sender"
+                      type="email"
+                      disabled
+                      defaultValue={credentials.sender}
+                      placeholder="Não configurado"
+                      className={`${inputClass} cursor-not-allowed bg-slate-50 text-slate-500`}
+                    />
+                  )}
+                </div>
+                {senderEditable ? (
+                  <button type="submit" className={buttonPrimary}>
+                    <Icon name="check" className="h-4 w-4" />
+                    Salvar
+                  </button>
+                ) : null}
+              </div>
               {graph.ok ? null : (
                 <p className="mt-1 text-xs font-medium text-amber-700">
                   A opção fica habilitada quando as credenciais do Microsoft Graph estiverem
@@ -225,25 +211,17 @@ export default async function EmailSettingsPage({
                 </p>
               )}
             </div>
-            {senderEditable ? (
-              <div className="flex justify-end border-t border-slate-100 pt-4">
-                <button type="submit" className={buttonPrimary}>
-                  <Icon name="check" className="h-4 w-4" />
-                  Salvar remetente
-                </button>
-              </div>
-            ) : null}
           </form>
         </Card>
 
         <Card className="h-full p-4">
-          <h2 className="font-semibold text-slate-900">Intervalo entre análises</h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <h2 className="font-bold text-slate-900">Intervalo entre análises</h2>
+          <CollapsibleNote>
             Vale só para os e-mails da caixa de entrada, entre 1 e 1.440 minutos. Com a análise
             automática ligada, uma leitura roda no máximo uma vez a cada intervalo escolhido — hoje{" "}
             {minutos} {minutos === 1 ? "minuto" : "minutos"}. Os chats do Teams têm o próprio tempo,
             em Configurações do Teams.
-          </p>
+          </CollapsibleNote>
 
           <form
             action={setMicrosoftAnalysisMinutesAction}
@@ -275,12 +253,12 @@ export default async function EmailSettingsPage({
         <Card className="p-4 lg:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-slate-900">Modelos de e-mail</h2>
-              <p className="mt-1 text-xs text-slate-500">
+              <h2 className="font-bold text-slate-900">Modelos de e-mail</h2>
+              <CollapsibleNote>
                 Cada modelo tem o próprio assunto, corpo e lista de destinatários. A IA reescreve o
                 modelo com os dados da requisição, sem tocar na assinatura cadastrada; formatação,
                 imagens e tabelas coladas são preservadas.
-              </p>
+              </CollapsibleNote>
             </div>
             <ModalForm
               label="Novo"
@@ -488,7 +466,7 @@ export default async function EmailSettingsPage({
 
                                 <div className="mt-5 border-t border-slate-200 pt-4">
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h3 className="text-sm font-semibold text-slate-900">
+                                    <h3 className="text-sm font-bold text-slate-900">
                                       Destinatários e cópias deste modelo
                                     </h3>
                                     <span className="text-xs text-slate-500">
@@ -635,13 +613,13 @@ export default async function EmailSettingsPage({
         </Card>
 
         <Card className="flex h-full flex-col p-4">
-          <h2 className="font-semibold text-slate-900">Prompt da análise das entradas</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Este texto é o campo de instruções da IA ao ler os e-mails recebidos e abrir os
-            chamados: o que conta como pedido, o que ignorar e como preencher o chamado. Vale para
-            todos os usuários conectados. Os chats 1:1 do Teams têm o próprio prompt, em
+          <h2 className="font-bold text-slate-900">Prompt da análise das entradas</h2>
+          <CollapsibleNote>
+            Este texto é o campo de instruções da IA que lê os e-mails da caixa de entrada e abre
+            os chamados: o que conta como pedido, o que ignorar e como preencher o chamado. Vale
+            para todos os usuários conectados. Os chats 1:1 do Teams têm o próprio prompt, em
             Configurações do Teams.
-          </p>
+          </CollapsibleNote>
 
           <form
             action={saveMicrosoftIntakeInstructionsAction}
@@ -649,7 +627,7 @@ export default async function EmailSettingsPage({
           >
             <div className="flex min-h-0 flex-1 flex-col">
               <label className={labelClass} htmlFor="intake-instructions">
-                Instruções da IA ao ler os e-mails
+                Instruções da IA ao ler a caixa de entrada
               </label>
               <textarea
                 id="intake-instructions"
@@ -678,11 +656,13 @@ export default async function EmailSettingsPage({
         </Card>
 
         <Card className="flex h-full flex-col p-4">
-          <h2 className="font-semibold text-slate-900">Prompt da análise das saídas</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Este texto é o campo de instruções da IA ao escrever os e-mails que o sistema envia:
-            respostas e requisições de insumos. Vale para todos os usuários conectados.
-          </p>
+          <h2 className="font-bold text-slate-900">Prompt da análise das saídas</h2>
+          <CollapsibleNote>
+            Este texto é o campo de instruções da IA que lê os e-mails da caixa de saída (os
+            enviados pela conta Microsoft). O mesmo texto orienta a redação dos e-mails que o
+            sistema envia: respostas e requisições de insumos. Vale para todos os usuários
+            conectados.
+          </CollapsibleNote>
 
           <form
             action={saveEmailOutgoingInstructionsAction}
@@ -690,7 +670,7 @@ export default async function EmailSettingsPage({
           >
             <div className="flex min-h-0 flex-1 flex-col">
               <label className={labelClass} htmlFor="outgoing-instructions">
-                Instruções da IA ao escrever os e-mails
+                Instruções da IA ao ler a caixa de saída
               </label>
               <textarea
                 id="outgoing-instructions"
@@ -703,8 +683,10 @@ export default async function EmailSettingsPage({
                 className={`${inputClass} min-h-40 flex-1 font-mono text-xs leading-relaxed`}
               />
               <p className="mt-1 text-xs text-slate-500">
-                Cada linha é uma regra. Vale só para o texto do corpo: o assunto, a assinatura e a
-                tabela de itens continuam vindo do modelo de e-mail.
+                Cada linha é uma regra. Na leitura da caixa de saída, diga para a IA responder{" "}
+                <code className="font-mono">create</code> igual a falso quando o e-mail enviado não
+                pedir nada à equipe de TI. Na redação, vale só para o texto do corpo: o assunto, a
+                assinatura e a tabela de itens continuam vindo do modelo de e-mail.
               </p>
             </div>
             <div className="mt-auto flex justify-end border-t border-slate-100 pt-4">
@@ -717,11 +699,11 @@ export default async function EmailSettingsPage({
         </Card>
 
         <Card className="p-4 lg:col-span-2">
-          <h2 className="font-semibold text-slate-900">Variáveis do modelo</h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <h2 className="font-bold text-slate-900">Variáveis do modelo</h2>
+          <CollapsibleNote>
             Use as variáveis abaixo no assunto ou no corpo. Elas são substituídas na geração da
             prévia; desconhecidas ficam como estão.
-          </p>
+          </CollapsibleNote>
           <dl className="mt-3 grid gap-2 sm:grid-cols-2">
             {EMAIL_TEMPLATE_TOKENS.map((token) => (
               <div
@@ -736,17 +718,17 @@ export default async function EmailSettingsPage({
         </Card>
 
         <Card className="h-full p-4">
-          <h2 className="font-semibold text-slate-900">Como a IA lê o modelo</h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <h2 className="font-bold text-slate-900">Como a IA lê o modelo</h2>
+          <CollapsibleNote>
             O corpo inteiro do modelo é enviado à IA, já com os dados da requisição e a tabela de
             itens. Pedidos escritos no próprio texto (por exemplo, uma justificativa curta) orientam
             a redação e não aparecem no e-mail enviado. A assinatura abaixo de “Atenciosamente” é
             preservada como foi cadastrada.
-          </p>
+          </CollapsibleNote>
         </Card>
 
         <Card className="h-full p-4">
-          <h2 className="font-semibold text-slate-900">Se o envio falhar</h2>
+          <h2 className="font-bold text-slate-900">Se o envio falhar</h2>
           <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-600">
             <li>
               <strong>401</strong>: confira o ID do diretório, o ID do aplicativo e o segredo (e se

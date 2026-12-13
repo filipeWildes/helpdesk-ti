@@ -130,7 +130,7 @@ export default async function ActivityLogReportPage({
       {kinds.length ? (
         <Card className="mb-5 overflow-hidden">
           <div className="border-b border-slate-200 px-5 py-3">
-            <h2 className="font-semibold text-slate-900">Resumo por tipo</h2>
+            <h2 className="font-bold text-slate-900">Resumo por tipo</h2>
             <p className="text-xs text-slate-500">Eventos encontrados com os filtros atuais.</p>
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2 px-5 py-3 text-sm text-slate-600">

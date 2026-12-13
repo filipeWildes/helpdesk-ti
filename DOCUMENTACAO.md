@@ -1168,6 +1168,76 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 202 — Lixeira de dispensados no WhatsApp e no Teams
+
+- **Lixeiras novas**, no padrão da lixeira de e-mails: **WhatsApp → Lixeira** (`/admin/whatsapp/dispensados`) e **Teams → Lixeira** (`/admin/teams/dispensados`). Cada uma lista as entradas dispensadas do canal, com busca, filtro de período (7, 30 ou 90 dias), coluna de recibos, **Restaurar** e **Excluir definitivamente**.
+- **Rotas**: `WHATSAPP_DISMISSED_PATH` e `TEAMS_DISMISSED_PATH` em `lib/routes.ts`; os dois itens **Lixeira** entraram no menu dos módulos, abaixo de **Caixa de entrada**.
+- **Ações por canal**: `restoreDismissedIntakeItemAction` e `purgeDismissedIntakeItemAction` leem a origem (`email`, `teams` ou `whatsapp`) do formulário e voltam para a lixeira certa; `IntakeDismissedTable` recebe `source` e mostra o aviso de exclusão com o nome do canal. A lixeira de e-mails continua igual (origem padrão `email`).
+- **Textos**: o aviso de dispensa nas caixas de entrada do WhatsApp e do Teams passou a dizer que a conversa está na lixeira do módulo, de onde pode voltar, além de voltar sozinha com mensagem nova.
+
+### Rodada 201 — Legendas recolhíveis em Configurações de e-mail
+
+- As legendas dos cartões de **Configurações de e-mail** viraram blocos recolhíveis, no mesmo padrão do catálogo do Painel 2: `<details open>` com um `<summary>` clicável. Começam abertas; recolher deixa só a linha **Legenda** na tela.
+- Componente novo `components/collapsible-note.tsx` (`CollapsibleNote`), usado nas legendas de **E-mail remetente**, **Intervalo entre análises**, **Modelos de e-mail**, **Prompt da análise das entradas**, **Prompt da análise das saídas**, **Variáveis do modelo** e **Como a IA lê o modelo**.
+- As dicas de campo (por exemplo “Cada linha é uma regra” e o aviso em amarelo do Graph) continuam fixas.
+
+### Rodada 200 — Prioridades resumidas no Status do serviço
+
+- O quadro **Status do serviço** mostrava só se a I.A. estava ligada, qual atendia, quantas configurações existiam e quantas estavam prontas. As prioridades salvas em **Análise por I.A.** não apareciam ali.
+- `ServiceStatus` ganhou a prop opcional `summary`, um bloco abaixo da lista. Em Configurações de I.A., o bloco **Prioridade por serviço** mostra uma linha por serviço (Chamados, E-mails, Chats do Teams e WhatsApp) com a fila salva separada por `→`; sem fila, mostra **Automático**. O texto fica em 11 px, alinhado à direita e com `title` para o valor completo.
+- Nada foi gravado nem lido do banco: o resumo usa as mesmas funções da caixa de Análise por I.A. (`aiProviderPriority` e `aiProviderLabel`).
+
+### Rodada 199 — Ações dentro da lista do Status das I.A.
+
+- O quadro **Status das I.A.** mostrava os provedores na tabela e repetia os mesmos nomes numa lista de botões abaixo dela. A lista de baixo saiu (`providerActions`).
+- `ServiceStatus` ganhou a prop opcional `action` em cada item e a coluna **Ações**, que só aparece quando alguma linha tem botões. Em Configurações de I.A., cada linha do Status das I.A. traz **Testar** (`AiTestDialog compact`) e **Ativar**/**Desativar** (`setAiProviderEnabledAction`).
+- O botão geral **Desativar** do quadro Status do serviço continua no rodapé da caixa, alinhado à base.
+
+### Rodada 198 — Caixas de status do mesmo tamanho
+
+- Na coluna **Status** do quadro **Status do serviço** (e do **Status das I.A.**), cada caixa crescia conforme o texto (`cellTag` tem só largura mínima): “Ativada” ficava menor que “Microsoft Copilot”.
+- Em `components/service-status.tsx`, o selo recebeu **largura fixa `w-40`** (10 rem), com o texto interno em `min-w-0 truncate` e `title` com o valor completo. Todas as caixas da coluna ficam do mesmo tamanho em qualquer tela que use o componente.
+
+### Rodada 197 — Botão Desativar da I.A. no fundo da caixa
+
+- Em **Administração → Configurações → I.A.**, o botão **Desativar** (ou **Ativar**) ficava logo abaixo da lista de **Status do serviço** e não no fundo do cartão, porque o rodapé do `ServiceStatus` vinha antes da nota e o cartão não era uma coluna flexível.
+- `components/service-status.tsx` passou a montar o cartão como `flex flex-col`, com a nota antes do rodapé e o rodapé com `mt-auto`: como a grade usa `items-stretch` e os cartões têm `h-full`, o botão fica alinhado à parte inferior da caixa, na mesma altura do cartão ao lado. Vale para os dois quadros da tela (Status do serviço e Status das I.A.) e para as outras telas que usam o mesmo componente.
+
+### Rodada 196 — Títulos das caixas em negrito
+
+- Todos os títulos de caixa (`h2` e `h3` dentro dos cartões, dos quadros do painel, das listas e dos modais) passaram de `font-semibold` para **`font-bold`**. São 79 títulos em `app/` e `components/`; nenhum ficou em semibold.
+- O rótulo dos cartões de resumo do painel (`StatCard`, em `components/ui.tsx`) era `font-medium` em cinza; passou a `font-bold text-slate-700`, para o título da caixa ficar em negrito como os demais.
+- Títulos de página (`h1`) e o texto dos botões não mudaram.
+
+### Rodada 195 — Endereço de retorno de chamada visível na caixa
+
+- Em Administração → Configurações → WhatsApp, o administrador primário via a caixa **URL de retorno de chamada (Callback URL)** vazia quando nenhum endereço estava fixado: o valor em uso só aparecia como texto de exemplo e na linha “Em uso agora”. Agora a caixa já vem preenchida com o endereço em uso (`fixed || detected`), pronto para copiar para o painel da Meta.
+- O texto de ajuda passou a dizer que o campo traz o endereço em uso (fixado ou do host do acesso), que ele precisa terminar com `/api/whatsapp/webhook` e que salvar o valor fixa o endereço. O botão **Usar endereço automático** continua a limpar o endereço fixo.
+
+### Rodada 194 — WhatsApp: histórico do dia, coluna Origem e dispensar
+
+- **De onde vem o histórico**: da leitura no código, não do prompt. `whatsappDayConversation` (em `lib/whatsapp.ts`) lê `whatsapp_messages` do mesmo número entre a meia-noite e a meia-noite do dia local e devolve as mensagens em ordem, com “Cliente”/“Equipe” e a hora. O prompt de Administração → Configurações → WhatsApp (`whatsapp_intake_instructions`) só diz à IA como classificar; ele não controla o que é lido nem por quanto tempo.
+- **Análise com o dia inteiro**: `whatsappMessageText` passou a mandar à IA essa conversa do dia em vez de só a mensagem clicada, então “Gerar chamado” considera o que o cliente e a equipe escreveram no dia.
+- **Clique na mensagem**: a janela de leitura do WhatsApp mostra a conversa do dia, buscada na hora em `GET /api/whatsapp/history?id=<entrada>` (só entrada do próprio usuário). A rota devolve 401 sem sessão. O botão da linha aparece mesmo antes da análise.
+- **Coluna Origem**: saiu da caixa de entrada do WhatsApp (`showSource={false}` na tabela e no seletor de colunas), porque todas as linhas são do mesmo canal. E-mail, caixa de saída e Teams continuam com a coluna.
+- **Dispensar no WhatsApp e no Teams**: o botão **Dispensar** da caixa de entrada de e-mails passou a valer nas duas telas. A ação `dismissIntakeItemAction` devolve para a caixa certa (`origem` no formulário) e o aviso diz que a conversa só volta com mensagem nova. No WhatsApp cada mensagem nova já é uma entrada nova; no Teams o id é o do chat, então `syncMicrosoftIntake` reabre a mesma linha quando chega mensagem com horário mais novo (`reopenTeamsItem`). Os números de “Chamados abertos” e “Aguardando chamado” passaram a ignorar as entradas dispensadas.
+
+### Rodada 193 — Sessão encerrada por 30 minutos de inatividade
+
+- **Regra**: quem não é o administrador primário perde a sessão depois de **30 minutos sem nenhum pedido autenticado**. O administrador primário (`users.is_primary = 1`) continua com a sessão de 7 dias, sem corte por inatividade.
+- **Schema v55**: `sessions.last_seen_at` guarda o último pedido autenticado (`upgradeToV55`, `ALTER TABLE sessions ADD COLUMN`). Sessões criadas antes da migração ficam com valor vazio e começam a contar na primeira verificação; a tabela `sessions` do banco novo já nasce com a coluna.
+- **No servidor** (`lib/auth.ts`): `getCurrentUser` compara `last_seen_at` com o agora. Passados mais de `SESSION_IDLE_MINUTES` (30), apaga a linha da sessão e devolve nulo, então `requireUser` manda para `/login`. Cada pedido válido grava `last_seen_at` de novo.
+- **Na tela** (`components/session-idle-logout.tsx`, no layout da área logada): depois de 30 minutos sem mouse, teclado, rolagem ou toque, chama `POST /api/session/logout` e abre `/login`. A atividade é compartilhada entre as abas por `localStorage` (`hd_last_activity`), então usar uma aba reinicia o prazo das outras. O componente não é montado para o administrador primário.
+- **Rota nova** `POST /api/session/logout`: registra no log “saiu do sistema por inatividade” e apaga a sessão.
+
+### Rodada 192 — Configurações de e-mail: status, remetente e prompts
+
+- **Status do serviço** ficou só com a linha **Microsoft Graph**. As linhas **Remetente**, **Modelos de e-mail** e **Intervalo de análise** saíram do quadro; o remetente continua no cartão ao lado, os modelos na lista e o intervalo no cartão próprio.
+- **Como o status é verificado** passou a estar na nota do quadro: ao abrir a tela, o sistema pede um token ao Microsoft Graph com o ID do diretório, o ID do aplicativo e o segredo salvos em Administração → Configurações → I.A.; quando o token volta, o status fica “Autenticando”; o resultado é guardado por 5 minutos e salvar as credenciais descarta o resultado. Sem credenciais, a nota diz o que cadastrar; com recusa, mostra o motivo devolvido pelo login.
+- **E-mail remetente**: o selo **Graph autenticando** saiu do cartão e o botão **Salvar remetente** virou **Salvar**, agora ao lado da caixa do e-mail (antes ficava no rodapé, alinhado à direita).
+- **Prompts**: os textos dos dois cartões passaram a dizer que **Prompt da análise das entradas** lê a **caixa de entrada** e **Prompt da análise das saídas** lê a **caixa de saída**. O prompt das saídas (`email_outgoing_instructions`) passou a ser usado também em `prepareIntakeTicket` para a origem `email-out`, ao lado do uso já existente na redação (`composeEmailBody`); o texto de fábrica ganhou as duas primeiras linhas sobre a leitura da caixa de saída.
+- **Aviso de prévia gerada**: “Prévia gerada. Revise o texto…” aparecia na faixa da lista e de novo na caixa flutuante do modal. A faixa fica oculta quando o modal abre com `?ok=gerado&ver=<id>`; só a caixa flutuante mostra o aviso.
+
 ### Rodada 191 — Aviso de insumos com o texto certo
 
 - O aviso de insumos do **Quadro de avisos** dizia “insumo(s) abaixo do mínimo” para itens cujo saldo era **igual** ao mínimo. A regra do sistema é repor quando o saldo chega ao mínimo (`stock <= min_stock`), então o texto passou a dizer **“insumo no estoque mínimo ou abaixo”** (e o plural “insumos no estoque mínimo ou abaixo”).

@@ -94,7 +94,7 @@ export default async function EmailDeletedPage({
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden md:h-[calc(100dvh-20rem)]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
           <div>
-            <h2 className="font-semibold text-slate-900">Caixa de excluídos</h2>
+            <h2 className="font-bold text-slate-900">Caixa de excluídos</h2>
             <p className="text-xs text-slate-500">
               O histórico completo (corpo, destinatários, itens e anexos) fica preservado no banco
               até a exclusão definitiva.

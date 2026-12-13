@@ -80,7 +80,7 @@ export default async function NewEmailPage({
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
           <div>
-            <h2 className="font-semibold text-slate-900">Modelos de e-mail</h2>
+            <h2 className="font-bold text-slate-900">Modelos de e-mail</h2>
             <p className="text-xs text-slate-500">
               Clique em um item da lista para criar o e-mail com aquele modelo.
             </p>

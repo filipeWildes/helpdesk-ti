@@ -229,7 +229,7 @@ export default async function CitiesPage({
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3">
           <div>
-            <h2 className="font-semibold text-slate-900">Cidades</h2>
+            <h2 className="font-bold text-slate-900">Cidades</h2>
             <p className="text-xs text-slate-500">
               Cada cidade agrupa as filiais e pode ter várias unidades.
             </p>
@@ -353,7 +353,7 @@ export default async function CitiesPage({
       <Card className="mt-6 flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3">
           <div>
-            <h2 className="font-semibold text-slate-900">Filiais</h2>
+            <h2 className="font-bold text-slate-900">Filiais</h2>
             <p className="text-xs text-slate-500">
               O primeiro técnico responsável recebe automaticamente os chamados abertos nesta filial; os demais acompanham a filial.
             </p>

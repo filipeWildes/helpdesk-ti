@@ -107,7 +107,7 @@ export default async function TeamsSettingsPage({
         <Card className="h-full p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-slate-900">Conta Microsoft</h2>
+              <h2 className="font-bold text-slate-900">Conta Microsoft</h2>
               <p className="mt-1 text-xs text-slate-500">
                 A leitura usa a conta corporativa vinculada aqui; a autorização acontece na própria
                 Microsoft, em outra aba. As credenciais do Microsoft Graph ficam em Administração →
@@ -139,7 +139,7 @@ export default async function TeamsSettingsPage({
         </Card>
 
         <Card className="h-full p-4">
-          <h2 className="font-semibold text-slate-900">Intervalo entre análises</h2>
+          <h2 className="font-bold text-slate-900">Intervalo entre análises</h2>
           <p className="mt-1 text-xs text-slate-500">
             Vale só para os chats 1:1 do Teams, entre 1 e 1.440 minutos. Com a análise automática
             ligada, uma leitura dos chats roda no máximo uma vez a cada intervalo escolhido — hoje{" "}
@@ -172,7 +172,7 @@ export default async function TeamsSettingsPage({
         </Card>
 
         <Card className="p-4 lg:col-span-2">
-          <h2 className="font-semibold text-slate-900">Prompt da análise dos chats</h2>
+          <h2 className="font-bold text-slate-900">Prompt da análise dos chats</h2>
           <p className="mt-1 text-xs text-slate-500">
             Vale só para os chats 1:1 do Teams: o que conta como pedido, o que ignorar e como
             preencher o chamado. O prompt dos e-mails é editado em Configurações de e-mail.
@@ -209,7 +209,7 @@ export default async function TeamsSettingsPage({
         </Card>
 
         <Card className="h-full p-4">
-          <h2 className="font-semibold text-slate-900">Como a IA lê os chats</h2>
+          <h2 className="font-bold text-slate-900">Como a IA lê os chats</h2>
           <p className="mt-1 text-xs text-slate-500">
             Só os chats 1:1 entram; conversas em grupo ficam de fora. Ao gerar um chamado, a IA lê
             todas as mensagens anteriores do chat, não só a última. A mesma mensagem nunca abre dois
@@ -218,7 +218,7 @@ export default async function TeamsSettingsPage({
         </Card>
 
         <Card className="h-full p-4">
-          <h2 className="font-semibold text-slate-900">Se a leitura falhar</h2>
+          <h2 className="font-bold text-slate-900">Se a leitura falhar</h2>
           <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-600">
             <li>
               <strong>401</strong>: confira o ID do diretório, o ID do aplicativo e o segredo (e se o

@@ -7,17 +7,17 @@ import type { Role, UserRow } from "./types";
 
 export const SESSION_COOKIE = "hd_session";
 const SESSION_DAYS = 7;
+/** Tempo sem pedidos autenticados que encerra a sessão de quem não é administrador primário. */
+export const SESSION_IDLE_MINUTES = 30;
 
 export async function createSession(userId: number): Promise<void> {
   const db = getDb();
   const token = randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
   db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(new Date().toISOString());
-  db.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)").run(
-    token,
-    userId,
-    expiresAt.toISOString(),
-  );
+  db.prepare(
+    "INSERT INTO sessions (token, user_id, expires_at, last_seen_at) VALUES (?, ?, ?, ?)",
+  ).run(token, userId, expiresAt.toISOString(), new Date().toISOString());
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -50,21 +50,43 @@ export const getCurrentUser = cache(async (): Promise<UserRow | null> => {
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  const row = getDb()
+  const db = getDb();
+  const row = db
     .prepare(
       `SELECT u.id, u.name, u.login, u.email, u.sector_id, u.role, u.is_primary,
               u.team_id, u.photo_path, u.dashboard_mode, u.active, u.created_at,
               u.branch_id, b.name AS branch_name,
-              sct.name AS sector_name
+              sct.name AS sector_name,
+              s.last_seen_at
          FROM sessions s
          JOIN users u ON u.id = s.user_id
          LEFT JOIN sectors sct ON sct.id = u.sector_id
          LEFT JOIN branches b ON b.id = u.branch_id
         WHERE s.token = ? AND s.expires_at > ? AND u.active = 1`,
     )
-    .get(token, new Date().toISOString()) as UserRow | undefined;
+    .get(token, new Date().toISOString()) as (UserRow & { last_seen_at: string }) | undefined;
 
-  return row ?? null;
+  if (!row) return null;
+
+  const now = Date.now();
+  const seen = Date.parse(row.last_seen_at || "");
+  // Sessão nova na migração: começa a contar agora.
+  const lastSeen = Number.isNaN(seen) ? now : seen;
+
+  // O administrador primário não é desconectado por inatividade; os demais
+  // perdem a sessão depois de SESSION_IDLE_MINUTES sem nenhum pedido autenticado.
+  if (row.is_primary !== 1) {
+    if (now - lastSeen > SESSION_IDLE_MINUTES * 60 * 1000) {
+      db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
+      return null;
+    }
+    db.prepare("UPDATE sessions SET last_seen_at = ? WHERE token = ?").run(
+      new Date(now).toISOString(),
+      token,
+    );
+  }
+
+  return row;
 });
 
 export async function requireUser(): Promise<UserRow> {

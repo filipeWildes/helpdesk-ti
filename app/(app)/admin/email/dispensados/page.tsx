@@ -103,7 +103,7 @@ export default async function DismissedEmailPage({
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
           <div>
-            <h2 className="font-semibold text-slate-900">Caixa de dispensados</h2>
+            <h2 className="font-bold text-slate-900">Caixa de dispensados</h2>
             <p className="text-xs text-slate-500">
               Mensagens que saíram da caixa de entrada sem abrir chamado. Dispensar não apaga
               nada do banco.

@@ -37,7 +37,7 @@ export async function MicrosoftConfigFields({
   return (
       <div className="space-y-6">
         <section>
-          <h3 className="text-sm font-semibold text-slate-900">Nome da configuração</h3>
+          <h3 className="text-sm font-bold text-slate-900">Nome da configuração</h3>
           <p className="mt-1 text-xs text-slate-500">
             É o nome desta configuração na lista de configurações de API.
           </p>
@@ -69,7 +69,7 @@ export async function MicrosoftConfigFields({
         <section className="border-t border-slate-200 pt-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-900">
                 Credenciais do Microsoft Graph
               </h3>
               <p className="mt-1 text-xs text-slate-500">
@@ -183,7 +183,7 @@ export async function MicrosoftAccountFields({ adminId }: { adminId: number }) {
     <section>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Conta Microsoft</h3>
+            <h3 className="text-sm font-bold text-slate-900">Conta Microsoft</h3>
             <p className="mt-1 text-xs text-slate-500">
               A leitura usa a conta corporativa vinculada aqui e respeita as permissões dela. A
               senha da Microsoft não passa pelo sistema: a autorização acontece na própria

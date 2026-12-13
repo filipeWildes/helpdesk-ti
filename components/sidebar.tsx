@@ -175,6 +175,12 @@ const teamsItems: NavItem[] = [
     icon: "chamados",
     isActive: (p) => p.startsWith("/admin/teams/entrada"),
   },
+  {
+    href: "/admin/teams/dispensados",
+    label: "Lixeira",
+    icon: "excluir",
+    isActive: (p) => p.startsWith("/admin/teams/dispensados"),
+  },
 ];
 
 /**
@@ -187,6 +193,12 @@ const whatsappItems: NavItem[] = [
     label: "Caixa de entrada",
     icon: "celular",
     isActive: (p) => p.startsWith("/admin/whatsapp/entrada"),
+  },
+  {
+    href: "/admin/whatsapp/dispensados",
+    label: "Lixeira",
+    icon: "excluir",
+    isActive: (p) => p.startsWith("/admin/whatsapp/dispensados"),
   },
 ];
 

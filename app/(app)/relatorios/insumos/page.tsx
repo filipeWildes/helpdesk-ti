@@ -49,7 +49,7 @@ function BreakdownTable({
   return (
     <Card className="overflow-hidden">
       <div className="border-b border-slate-200 px-5 py-3">
-        <h2 className="font-semibold text-slate-900">{title}</h2>
+        <h2 className="font-bold text-slate-900">{title}</h2>
         <p className="text-xs text-slate-500">{hint}</p>
       </div>
       {items.length ? (
@@ -155,7 +155,7 @@ export default async function PrintingReportsPage({
         />
         <Card className="overflow-hidden md:col-span-1 xl:col-span-2">
           <div className="border-b border-slate-200 px-5 py-3">
-            <h2 className="font-semibold text-slate-900">Consumo por insumo</h2>
+            <h2 className="font-bold text-slate-900">Consumo por insumo</h2>
             <p className="text-xs text-slate-500">Entradas, saídas e saldo atual.</p>
           </div>
           {report.bySupply.length ? (
@@ -201,7 +201,7 @@ export default async function PrintingReportsPage({
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <Card className="overflow-hidden">
           <div className="border-b border-slate-200 px-5 py-3">
-            <h2 className="font-semibold text-slate-900">Consumo por impressora</h2>
+            <h2 className="font-bold text-slate-900">Consumo por impressora</h2>
             <p className="text-xs text-slate-500">Saídas vinculadas a cada equipamento.</p>
           </div>
           {report.byPrinter.length ? (
@@ -242,7 +242,7 @@ export default async function PrintingReportsPage({
 
         <Card className="overflow-hidden">
           <div className="border-b border-slate-200 px-5 py-3">
-            <h2 className="font-semibold text-slate-900">Movimento por mês</h2>
+            <h2 className="font-bold text-slate-900">Movimento por mês</h2>
             <p className="text-xs text-slate-500">Entradas e saídas registradas no período.</p>
           </div>
           {report.byMonth.length ? (
@@ -273,7 +273,7 @@ export default async function PrintingReportsPage({
       {report.lowStock.length ? (
         <Card className="mt-6 overflow-hidden border-amber-200">
           <div className="border-b border-amber-200 bg-amber-50 px-5 py-3">
-            <h2 className="font-semibold text-amber-900">Reposição necessária</h2>
+            <h2 className="font-bold text-amber-900">Reposição necessária</h2>
             <p className="text-xs text-amber-800">
               Insumos com saldo igual ou abaixo do estoque mínimo.
             </p>
@@ -313,7 +313,7 @@ export default async function PrintingReportsPage({
       <Card className="mt-6 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
           <div>
-            <h2 className="font-semibold text-slate-900">Movimentações do período</h2>
+            <h2 className="font-bold text-slate-900">Movimentações do período</h2>
             <p className="text-xs text-slate-500">
               Prévia das 30 mais recentes; o Excel e o CSV trazem o histórico completo.
             </p>

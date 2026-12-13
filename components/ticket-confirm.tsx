@@ -110,7 +110,7 @@ export function TicketConfirm({
           {payload.teamName} · {channel?.name ?? payload.channel}
         </span>
       </div>
-      <h2 className="text-xl font-semibold tracking-tight text-slate-900">{payload.subject}</h2>
+      <h2 className="text-xl font-bold tracking-tight text-slate-900">{payload.subject}</h2>
       {payload.aiRevised ? (
         <p className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800">
           <Icon name="check" className="h-3.5 w-3.5" />
