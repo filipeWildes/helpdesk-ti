@@ -44,6 +44,9 @@ export const TEAMS_SETTINGS_PATH = "/admin/teams/configuracoes";
 /** Chats dispensados do Teams: saíram da caixa de entrada sem abrir chamado. */
 export const TEAMS_DISMISSED_PATH = "/admin/teams/dispensados";
 
+/** Caixa de rascunhos do Teams: chamados iniciados por chats e ainda não enviados. */
+export const TEAMS_DRAFTS_PATH = "/admin/teams/rascunhos";
+
 /** Módulo WhatsApp: a caixa de entrada das mensagens recebidas pela Meta. */
 export const WHATSAPP_PATH = "/admin/whatsapp";
 export const WHATSAPP_INBOX_PATH = "/admin/whatsapp/entrada";
@@ -53,6 +56,9 @@ export const AI_SETTINGS_PATH = "/admin/configuracoes/ia";
 
 /** Conversas dispensadas do WhatsApp: saíram da caixa de entrada sem abrir chamado. */
 export const WHATSAPP_DISMISSED_PATH = "/admin/whatsapp/dispensados";
+
+/** Caixa de rascunhos do WhatsApp: chamados iniciados por mensagens e ainda não enviados. */
+export const WHATSAPP_DRAFTS_PATH = "/admin/whatsapp/rascunhos";
 
 /** Configurações do WhatsApp: endereço de retorno de chamada e mensagens recebidas. */
 export const WHATSAPP_SETTINGS_PATH = "/admin/configuracoes/whatsapp";

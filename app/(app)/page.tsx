@@ -557,9 +557,9 @@ export default async function DashboardPage({
         ) : summaryVisible.length ? (
           // Quantos quadros ficarem visíveis, eles se dividem na largura do painel e o
           // último termina na mesma margem da lista da caixa de entrada.
-          <div className="mb-5 flex flex-wrap gap-4">
+          <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {summaryVisible.map(({ key }) => (
-              <div key={key} className="h-full min-w-0 flex-1 basis-[13rem]">
+              <div key={key} className="h-full min-w-0">
                 {summaryContent(key)}
               </div>
             ))}

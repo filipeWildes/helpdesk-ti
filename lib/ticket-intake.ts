@@ -44,6 +44,8 @@ export interface TicketIntake {
   provider: AiProvider | null;
   confidence: number;
   reasons: string[];
+  /** Valor total da requisição de compras em reais (caixa de entrada de e-mails). */
+  purchaseAmount: number | null;
   /**
    * `false` quando a IA entende que a mensagem analisada (e-mail ou chat) não é
    * um pedido de suporte e não deve abrir chamado. Sempre `true` no formulário.
@@ -219,6 +221,7 @@ export async function classifyTicketText(
     provider: null,
     confidence: 0.4,
     reasons: local.reasons,
+    purchaseAmount: null,
     create: true,
   };
 
@@ -292,6 +295,10 @@ export async function classifyTicketText(
     provider: answer.config.provider,
     confidence: payload.confidence ?? 0.7,
     reasons: payload.reasons?.length ? payload.reasons : result.reasons,
+    purchaseAmount:
+      typeof payload.purchase_amount === "number" && payload.purchase_amount > 0
+        ? payload.purchase_amount
+        : null,
     create: payload.create !== false,
   };
 }
@@ -333,6 +340,10 @@ export function parseIntakeAnalysis(raw: string): TicketIntake | null {
       reasons: Array.isArray(value.reasons)
         ? value.reasons.filter((reason): reason is string => typeof reason === "string")
         : [],
+      purchaseAmount:
+        typeof value.purchaseAmount === "number" && value.purchaseAmount > 0
+          ? value.purchaseAmount
+          : null,
       create: value.create !== false,
     };
   } catch {

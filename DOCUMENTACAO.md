@@ -1168,6 +1168,30 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 216 — Prompt da caixa de entrada de e-mails para requisições de compras
+
+- **Novo prompt de fábrica** (`DEFAULT_MICROSOFT_INTAKE_INSTRUCTIONS`, em `lib/settings.ts`): a caixa de entrada de e-mails passa a identificar **requisições de compras** (materiais, equipamentos, insumos, serviços, licenças, cotações e ordens de compra) e o **valor total** de cada pedido. O texto ensina a somar itens, multiplicar quantidade por valor unitário, usar o total (e não a parcela), aplicar desconto, ler o formato brasileiro (`R$ 1.234,56`, `R$ 1.200`) e usar 0 quando não há valor; confirmação, agradecimento ou resposta repetida no mesmo assunto usa `create: false` para o mesmo valor não ser somado duas vezes.
+- **Valor extraído pela IA**: o JSON da triagem ganhou o campo `purchase_amount` (reais). `parseMoney` em `lib/ai-triage.ts` converte número ou texto (`R$ 1.234,56`) sem perder o milhar; `TicketIntake.purchaseAmount` guarda o valor na análise da entrada (`null` quando 0 ou ausente).
+- **Total do mês**: `emailPurchaseMonthSummary` (`lib/microsoft-intake.ts`) soma os valores das entradas de e-mail do mês corrente, não dispensadas e marcadas como requisição de compra (`create` diferente de `false`). A caixa de entrada de e-mails mostra **Requisições de compra no mês** e **Valor estimado (mês)**; cada linha analisada mostra **Compra estimada: R$ …** quando houver valor.
+- **Prompt antigo**: se o banco ainda guarda o texto de fábrica anterior (pedido de suporte genérico) sem alteração, `microsoftIntakeInstructions` o trata como o texto novo; prompt personalizado continua valendo. A tela de Configurações → E-mail atualizou a explicação e a dica do quadro **Prompt da análise das entradas**.
+
+### Rodada 215 — Caixa de rascunhos do Teams e do WhatsApp
+
+- **Caixa de rascunhos** em cada módulo: **Rascunhos** entrou na cascata **Teams** (`/admin/teams/rascunhos`) e na cascata **WhatsApp** (`/admin/whatsapp/rascunhos`), entre **Caixa de entrada** e **Lixeira**. Não há caixa de saída: os dois módulos só mantêm rascunhos.
+- A caixa lista os chamados iniciados por aquele canal que foram salvos sem enviar à equipe (o clique em “Gerar chamado” na caixa de entrada e o fechamento da revisão). A tela reusa `ChannelDrafts` (`components/channel-drafts.tsx`) com busca, filtro de prioridade, colunas configuráveis, **Revisar/Enviar** em modal e **Excluir** (vai para a lixeira de rascunhos).
+- O canal do WhatsApp é resolvido por `whatsappChannelSlug`, agora exportada em `lib/whatsapp.ts`; o filtro do Teams usa o canal **Teams**.
+- **Volta para a tela certa**: fechar a revisão salva o rascunho e volta para a caixa do módulo (`return_path` enviado por `TicketDraftModals`); excluir um rascunho pela caixa do módulo também volta para ela (`deleteTicketDraftAction`). Confirmar o chamado já voltava pelo mesmo caminho.
+
+### Rodada 214 — Abas E-mail, Teams e WhatsApp na lista de chamados
+
+- **Lista de chamados (equipe)**: antes de **Cancelados** entraram as abas **E-mail**, **Teams** e **WhatsApp**. Cada uma abre `/chamados?status=todos&canal=<slug>` e filtra a lista pelo canal do chamado, usando os canais já cadastrados em `form_options` (E-mail, Teams e WhatsApp/telefone). A aba ativa fica destacada quando o filtro de canal está na URL.
+- Os chamados com o canal já escolhido no cadastro aparecem em cada aba sem mudança no banco; não há migração de dados.
+
+### Rodada 213 — Caixas de resumo do painel com o mesmo tamanho
+
+- **Painel principal**: as caixas de resumo (cartões de indicadores com canto arredondado) eram distribuídas em linha flexível, então a largura mudava conforme a quantidade visível. Agora ficam em grade de 4 colunas no desktop (2 no tablet, 1 no celular), com a mesma largura.
+- **Mesma altura**: `StatCard` ganhou altura mínima fixa, o texto de apoio passa a ocupar no máximo 2 linhas (`line-clamp-2`) e o link “Ver lista” fica colado na base do cartão. Assim todos os cartões de resumo têm o mesmo tamanho, qualquer que seja o texto.
+
 ### Rodada 212 — Chamados por e-mail, Teams e WhatsApp na caixa do solicitante
 
 - **WhatsApp**: o chamado aberto por uma conversa ficava com quem clicou em “Gerar chamado”, porque a entrada chega só com o número do contato. Agora o número é comparado com o telefone do celular em `equipment.phone_number` e o responsável em `equipment.user_id` vira o solicitante (só os dígitos contam, como na lista da caixa de entrada). `whatsappUserByPhone` faz a busca e `requesterOf` usa o resultado.

@@ -293,16 +293,29 @@ export function setAiProviderTimeouts(task: AiTask, values: number[]): number[] 
   return saved;
 }
 
-/** Texto de fábrica das instruções de análise dos e-mails da caixa de entrada. */
+/**
+ * Texto de fábrica das instruções de análise dos e-mails da caixa de entrada.
+ *
+ * A caixa de entrada de e-mails serve para identificar requisições de compras:
+ * o valor total de cada pedido vai no campo `purchase_amount` (reais), para o
+ * sistema somar quanto foi gasto no mês.
+ */
 export const DEFAULT_MICROSOFT_INTAKE_INSTRUCTIONS = [
-  "Leia o e-mail inteiro — assunto, corpo, assinatura e todo o histórico de respostas e encaminhamentos — antes de classificar.",
-  "Abra um chamado quando o remetente descrever um problema, um erro, um pedido de acesso, de equipamento, de insumo ou de manutenção de TI, mesmo que o texto esteja em tom de pergunta, cobrança ou encaminhamento.",
+  "Leia o e-mail inteiro — assunto, corpo, tabelas, assinatura e todo o histórico de respostas e encaminhamentos — antes de classificar.",
+  "O objetivo desta caixa de entrada é identificar requisições de compras: pedidos para adquirir materiais, equipamentos, insumos, serviços ou licenças, incluindo pedido de cotação, autorização de compra e ordem de compra enviados por qualquer setor.",
+  "Marque create igual a true somente quando a mensagem pedir a compra ou a cotação de algo. Aviso, newsletter, recibo, convite, conversa pessoal e pedido que não seja de compra devem voltar com create igual a false e os demais campos vazios.",
+  "Extraia o valor total do pedido em reais no campo purchase_amount, como número sem símbolo de moeda: use o total da requisição, somando os itens e multiplicando valor unitário pela quantidade quando necessário.",
+  "Se o pedido citar parcelas, use o valor total da compra, não o valor de cada parcela. Se citar desconto, use o valor com desconto.",
+  "Entenda valores no formato brasileiro: R$ 1.234,56 equivale a 1234.56, R$ 1.200 equivale a 1200 e R$ 350 equivale a 350. Valores sem centavos também valem.",
+  "Quando o e-mail não informar valor nenhum, ou só pedir orçamento sem números, use purchase_amount igual a 0 e não invente valor.",
+  "Em respostas e encaminhamentos do mesmo assunto, considere a requisição uma vez só: resuma o pedido pelo valor total atual e não some o mesmo valor de novo. Se a mensagem for apenas confirmação, agradecimento ou resposta como ok, use create igual a false.",
   "Use o assunto como pista, mas confirme no corpo: assunto genérico (\"URGENTE\", \"Re:\", \"Encaminhamento:\") não é pedido por si só.",
   "Ignore newsletters, avisos automáticos, recibos, convites de agenda, mensagens de sistema e conversas pessoais sem relação com o trabalho.",
   "O remetente e o setor vêm do cadastro do usuário pelo e-mail de origem; não copie dados da assinatura para o relato.",
-  "Quando o e-mail citar prazo, data de necessidade, patrimônio, filial ou quantidade, registre exatamente como está escrito.",
+  "Quando o e-mail citar prazo, data de necessidade, patrimônio, filial, quantidade ou fornecedor, registre exatamente como está escrito.",
+  "Classifique categoria, prioridade, fila e equipamento com os itens do cadastro mais próximos do pedido; não invente nomes.",
   "Se o histórico da conversa já tratar do mesmo assunto, resuma o pedido no estado atual e diga o que já foi respondido.",
-  "Se o e-mail não for um pedido de suporte, responda com create igual a false.",
+  "Se o e-mail não for uma requisição de compra, responda com create igual a false e purchase_amount igual a 0.",
 ].join("\n");
 
 /** Texto de fábrica das instruções de análise dos chats 1:1 do Teams. */
@@ -316,10 +329,25 @@ export const DEFAULT_TEAMS_INTAKE_INSTRUCTIONS = [
   "Se o chat não for um pedido de suporte, responda com create igual a false.",
 ].join("\n");
 
+/**
+ * Texto de fábrica antigo (pedido de suporte genérico), ainda gravado em quem
+ * salvou o prompt sem alterar. Ao ler, ele vale como o texto novo: o objetivo
+ * da caixa de entrada de e-mails passou a ser requisições de compras e valores.
+ */
+function isLegacyIntakeInstructions(value: string): boolean {
+  const text = value.trim();
+  return (
+    text.startsWith("Leia o e-mail inteiro — assunto, corpo, assinatura") &&
+    text.includes("Se o e-mail não for um pedido de suporte, responda com create igual a false.")
+  );
+}
+
 /** Instruções salvas pelo administrador (as de fábrica quando nunca foram alteradas). */
 export function microsoftIntakeInstructions(): string {
   const stored = getSetting(MICROSOFT_INTAKE_INSTRUCTIONS_SETTING);
-  return stored && stored.trim() ? stored : DEFAULT_MICROSOFT_INTAKE_INSTRUCTIONS;
+  if (!stored || !stored.trim()) return DEFAULT_MICROSOFT_INTAKE_INSTRUCTIONS;
+  if (isLegacyIntakeInstructions(stored)) return DEFAULT_MICROSOFT_INTAKE_INSTRUCTIONS;
+  return stored;
 }
 
 export function setMicrosoftIntakeInstructions(value: string, author?: SettingAuthor): void {

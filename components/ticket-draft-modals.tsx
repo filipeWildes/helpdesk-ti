@@ -46,7 +46,10 @@ export function TicketDraftModals({
           hideTrigger
           closeHref={closeHref}
           closeAction={saveTicketDraftAction}
-          closeFields={{ draft_id: reviewDraft.id }}
+          closeFields={{
+            draft_id: reviewDraft.id,
+            ...(closeHref ? { return_path: closeHref } : {}),
+          }}
         >
           <TicketConfirm
             draft={reviewDraft}

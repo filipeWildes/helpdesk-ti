@@ -182,6 +182,12 @@ const teamsItems: NavItem[] = [
     isActive: (p) => p.startsWith("/admin/teams/entrada"),
   },
   {
+    href: "/admin/teams/rascunhos",
+    label: "Rascunhos",
+    icon: "editar",
+    isActive: (p) => p.startsWith("/admin/teams/rascunhos"),
+  },
+  {
     href: "/admin/teams/dispensados",
     label: "Lixeira",
     icon: "excluir",
@@ -199,6 +205,12 @@ const whatsappItems: NavItem[] = [
     label: "Caixa de entrada",
     icon: "celular",
     isActive: (p) => p.startsWith("/admin/whatsapp/entrada"),
+  },
+  {
+    href: "/admin/whatsapp/rascunhos",
+    label: "Rascunhos",
+    icon: "editar",
+    isActive: (p) => p.startsWith("/admin/whatsapp/rascunhos"),
   },
   {
     href: "/admin/whatsapp/dispensados",

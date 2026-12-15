@@ -79,9 +79,11 @@ export default async function TicketsPage({
     ? `/chamados?status=${status}`
     : unreadOnly
       ? "/chamados?status=todos&leitura=nao_vistos"
-      : ["em_curso", "resolvido", "cancelado"].includes(status)
-        ? `/chamados?status=${status}`
-        : "/chamados?status=todos";
+      : channelSlug
+        ? `/chamados?status=todos&canal=${encodeURIComponent(channelSlug)}`
+        : ["em_curso", "resolvido", "cancelado"].includes(status)
+          ? `/chamados?status=${status}`
+          : "/chamados?status=todos";
   // Fluxo de abertura: a revisão e o formulário reaberto aparecem em modal
   // sobre a própria lista, sem trocar de tela.
   const reviewDraft = pick("rascunho", "") ? getTicketDraft(Number(pick("rascunho", ""))) : undefined;
@@ -179,6 +181,24 @@ export default async function TicketsPage({
   const sectors = isAdmin ? listSectors() : [];
   const categories = staff ? listCategories() : [];
   const channels = staff ? listChannels() : [];
+  // Abas por canal de entrada: cada uma abre a lista com o filtro de canal.
+  const findChannel = (slug: string, pattern: RegExp) =>
+    channels.find((channel) => channel.slug === slug) ??
+    channels.find((channel) => pattern.test(channel.name));
+  const channelTabs = [
+    { label: "E-mail", channel: findChannel("email", /e-?mail/i) },
+    { label: "Teams", channel: findChannel("teams", /teams/i) },
+    { label: "WhatsApp", channel: findChannel("whatsapp", /whats/i) },
+  ].flatMap(({ label, channel }) =>
+    channel
+      ? [
+          {
+            href: `/chamados?status=todos&canal=${encodeURIComponent(channel.slug)}`,
+            label,
+          },
+        ]
+      : [],
+  );
   const equipment = staff
     ? listEquipment(scope ? { branchIds: scope } : undefined)
     : listEquipmentByUser(user.id);
@@ -414,6 +434,7 @@ export default async function TicketsPage({
                   label: "Em andamento / Aguardando resposta",
                 },
                 { href: "/chamados?status=resolvido", label: "Resolvidos" },
+                ...channelTabs,
                 { href: "/chamados?status=cancelado", label: "Cancelados" },
               ]
             : [

@@ -24,8 +24,12 @@ import {
   microsoftAccessToken,
   microsoftConnection,
 } from "./microsoft";
-import { listChannels, listEquipmentByUser } from "./queries";
-import { whatsappMessageHistory, whatsappUserByPhone } from "./whatsapp";
+import { listEquipmentByUser } from "./queries";
+import {
+  whatsappChannelSlug,
+  whatsappMessageHistory,
+  whatsappUserByPhone,
+} from "./whatsapp";
 import { createTicketDraft, deleteUserDrafts, type TicketDraftPayload } from "./ticket-drafts";
 import {
   emailOutgoingInstructions,
@@ -662,6 +666,58 @@ export function readIntakePrefill(userId: number, itemId: number): IntakePrefill
 }
 
 /**
+ * Resumo das requisições de compra do mês na caixa de entrada de e-mails: soma
+ * os valores totais (`purchaseAmount`) das entradas analisadas que a IA marcou
+ * como requisição de compra, ignorando as dispensadas e as repetidas.
+ */
+export interface PurchaseMonthSummary {
+  /** Mês no formato "dezembro de 2026". */
+  label: string;
+  /** Quantas requisições de compra entraram no total. */
+  count: number;
+  /** Soma dos valores em reais. */
+  total: number;
+}
+
+export function emailPurchaseMonthSummary(userId: number, now = new Date()): PurchaseMonthSummary {
+  const start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
+  const rows = getDb()
+    .prepare(
+      `SELECT analysis, received_at, created_at
+         FROM microsoft_intake_items
+        WHERE user_id = ? AND source = 'email' AND dismissed_at = ''`,
+    )
+    .all(userId) as Array<{ analysis: string; received_at: string | null; created_at: string }>;
+
+  let count = 0;
+  let total = 0;
+  for (const row of rows) {
+    const when = row.received_at || row.created_at;
+    if (!when || when < start || when >= end) continue;
+    let stored: StoredAnalysis | undefined;
+    try {
+      stored = JSON.parse(row.analysis) as StoredAnalysis;
+    } catch {
+      continue;
+    }
+    const intake = stored?.intake;
+    if (!intake || intake.create === false) continue;
+    const amount = typeof intake.purchaseAmount === "number" ? intake.purchaseAmount : 0;
+    if (amount <= 0) continue;
+    count += 1;
+    total += amount;
+  }
+
+  const month = now.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  return {
+    label: month.charAt(0).toUpperCase() + month.slice(1),
+    count,
+    total: Math.round(total * 100) / 100,
+  };
+}
+
+/**
  * Prepara a entrada analisada para a tela de confirmação do chamado: o clique em
  * “Gerar chamado” abre o resumo do chamado já preenchido pela IA, e o formulário
  * de edição só aparece em “Editar chamado”. Nada vai para a equipe antes da
@@ -730,17 +786,6 @@ export function createIntakeTicketDraft(userId: number, itemId: number): number 
     attachments: [],
   });
 }
-/** Canal do chamado aberto pelo WhatsApp: o canal de WhatsApp do cadastro. */
-function whatsappChannelSlug(): string {
-  const channels = listChannels();
-  return (
-    channels.find((channel) => channel.slug === "whatsapp")?.slug ??
-    channels.find((channel) => /whats/i.test(channel.name))?.slug ??
-    channels[0]?.slug ??
-    "portal"
-  );
-}
-
 /** Marca das entradas apagadas de vez: ficam fora das listas, mas seguem conhecidas. */
 const PURGED_MARK = "apagado";
 

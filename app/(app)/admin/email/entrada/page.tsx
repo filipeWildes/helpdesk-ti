@@ -3,6 +3,7 @@ import { syncMicrosoftIntakeAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { microsoftConnection } from "@/lib/microsoft";
+import { emailPurchaseMonthSummary } from "@/lib/microsoft-intake";
 import { Card, ListHeader, PageHeader, buttonPrimary, inputClass } from "@/components/ui";
 import { ColumnPicker, FilterField, ListToolbar } from "@/components/list-toolbar";
 import { Icon } from "@/components/icons";
@@ -51,12 +52,33 @@ export default async function EmailInboxPage({
     )
     .all(user.id, q, `%${q}%`, `%${q}%`, situacao, situacao, situacao) as unknown as IntakeEntryRow[];
 
+  // Valor da requisição de compra extraído pela IA, mostrado junto da mensagem.
+  const rows = items.map((item) => {
+    let purchaseAmount: number | null = null;
+    try {
+      const parsed = JSON.parse(item.analysis ?? "") as {
+        intake?: { purchaseAmount?: unknown };
+      };
+      if (typeof parsed?.intake?.purchaseAmount === "number") {
+        purchaseAmount = parsed.intake.purchaseAmount;
+      }
+    } catch {
+      purchaseAmount = null;
+    }
+    return { ...item, purchase_amount: purchaseAmount };
+  });
+  const purchaseMonth = emailPurchaseMonthSummary(user.id);
+  const purchaseTotal = purchaseMonth.total.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+
   return (
     <>
       <div className="list-shell flex min-h-0 flex-col gap-4">
         <PageHeader
           title="Caixa de entrada de e-mails"
-          subtitle="A IA lê os e-mails da caixa de entrada e prepara os chamados para você conferir."
+          subtitle="A IA lê os e-mails da caixa de entrada, identifica requisições de compras e prepara os chamados para você conferir."
         />
         {erro === "entrada" ? (
           <div className="alert-inline alert-inline-error">
@@ -84,6 +106,22 @@ export default async function EmailInboxPage({
         {connection.lastError ? (
           <div className="alert-inline alert-inline-error">{connection.lastError}</div>
         ) : null}
+
+        <dl className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-1 px-1 text-xs text-slate-500">
+          <div className="flex items-baseline gap-1.5">
+            <dt>Requisições de compra no mês</dt>
+            <dd className="text-sm font-semibold tabular-nums text-slate-900">
+              {purchaseMonth.count}
+            </dd>
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <dt>Valor estimado ({purchaseMonth.label})</dt>
+            <dd className="text-sm font-semibold tabular-nums text-emerald-700">{purchaseTotal}</dd>
+          </div>
+          <p className="ml-auto hidden lg:block">
+            Soma dos valores totais extraídos pela IA dos e-mails analisados no mês.
+          </p>
+        </dl>
 
         <ListToolbar
           q={q}
@@ -143,7 +181,7 @@ export default async function EmailInboxPage({
           />
 
           <IntakeEntriesTable
-            items={items}
+            items={rows}
             canGenerate={canGenerate}
             canDismiss={canGenerate}
             emptyTitle={q || situacao ? "Nenhum e-mail para esta busca" : "Nenhum e-mail analisado ainda"}

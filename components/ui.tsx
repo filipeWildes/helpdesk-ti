@@ -179,7 +179,7 @@ export function StatCard({
 
   const card = (
     <Card
-      className={`flex h-full flex-col p-5 ${
+      className={`flex h-full min-h-[10.5rem] flex-col p-5 ${
         href
           ? "transition group-hover:border-indigo-300 group-hover:shadow-md group-hover:shadow-indigo-100"
           : ""
@@ -189,14 +189,14 @@ export function StatCard({
         <div className="min-w-0">
           <p className="text-sm font-bold text-slate-700">{label}</p>
           <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">{value}</p>
-          {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
+          {hint ? <p className="mt-1 line-clamp-2 text-xs text-slate-500">{hint}</p> : null}
         </div>
         <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${tones[tone]}`}>
           <Icon name={icon} />
         </span>
       </div>
       {href ? (
-        <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600">
+        <span className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-indigo-600">
           Ver lista
           <Icon name="seta" className="h-3.5 w-3.5" />
         </span>

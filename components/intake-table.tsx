@@ -25,6 +25,8 @@ export interface IntakeEntryRow {
   sender_label?: string;
   /** Prévia da conversa, em uma linha, para a coluna Mensagem. */
   preview?: string;
+  /** Valor total da requisição de compras em reais (caixa de entrada de e-mails). */
+  purchase_amount?: number | null;
 }
 
 const TABLE_CLASS =
@@ -188,6 +190,15 @@ export function IntakeEntriesTable({
                       {item.subject || "(sem assunto)"}
                     </p>
                   )}
+                  {item.purchase_amount ? (
+                    <p className="truncate text-xs font-semibold text-emerald-700">
+                      Compra estimada:{" "}
+                      {item.purchase_amount.toLocaleString("pt-BR", {
+                        style: "currency",
+                        currency: "BRL",
+                      })}
+                    </p>
+                  ) : null}
                   {showSender ? (
                     item.preview ? (
                       <p className="line-clamp-2 text-xs text-slate-600">{item.preview}</p>

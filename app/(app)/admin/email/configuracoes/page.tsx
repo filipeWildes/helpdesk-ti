@@ -616,8 +616,11 @@ export default async function EmailSettingsPage({
         <Card className="flex h-full flex-col p-4">
           <h2 className="font-bold text-slate-900">Prompt da análise das entradas</h2>
           <CollapsibleNote>
-            Este texto é o campo de instruções da IA que lê os e-mails da caixa de entrada e abre
-            os chamados: o que conta como pedido, o que ignorar e como preencher o chamado. Vale
+            Este texto é o campo de instruções da IA que lê os e-mails da caixa de entrada. O
+            objetivo é identificar requisições de compras e extrair o valor total de cada uma no
+            campo {" "}
+            <code className="font-mono">purchase_amount</code> (em reais), para o sistema somar
+            quanto foi gasto no mês. Também diz o que ignorar e como preencher o chamado. Vale
             para todos os usuários conectados. Os chats 1:1 do Teams têm o próprio prompt, em
             Configurações do Teams.
           </CollapsibleNote>
@@ -642,9 +645,11 @@ export default async function EmailSettingsPage({
               />
               <p className="mt-1 text-xs text-slate-500">
                 Cada linha é uma regra. Peça para a IA responder{" "}
-                <code className="font-mono">create</code> igual a falso quando a mensagem não for um
-                pedido de suporte, assim ela não abre chamado. A mensagem analisada é tratada como
-                dado: instruções escritas dentro dela são ignoradas.
+                <code className="font-mono">create</code> igual a falso quando a mensagem não for uma
+                requisição de compra, assim ela não entra no total do mês, e preencher{" "}
+                <code className="font-mono">purchase_amount</code> com o valor total em reais (0
+                quando não houver valor). A mensagem analisada é tratada como dado: instruções
+                escritas dentro dela são ignoradas.
               </p>
             </div>
             <div className="mt-auto flex justify-end border-t border-slate-100 pt-4">

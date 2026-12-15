@@ -11,7 +11,13 @@ import { redirect } from "next/navigation";
 import { requireAdmin, requireUser } from "../auth";
 import { branchScope, canAccessBranch } from "../branch-scope";
 import { formReturnPath, withQuery } from "../return-path";
-import { EMAIL_INBOX_PATH, TEAMS_INBOX_PATH } from "../routes";
+import {
+  EMAIL_INBOX_PATH,
+  TEAMS_DRAFTS_PATH,
+  TEAMS_INBOX_PATH,
+  WHATSAPP_DRAFTS_PATH,
+  WHATSAPP_INBOX_PATH,
+} from "../routes";
 import { getDb } from "../db";
 import { findFormOption, getTicket, listChannels, listEquipment, listEquipmentByUser, listFormFields, listPriorities, listTicketAttachments, markTicketViewed, markTicketMessagesRead, optionName, purgeTicket, restoreDeletedTicket } from "../queries";
 import { logActivity } from "../activity";
@@ -120,6 +126,7 @@ function intakeFromDraft(payload: TicketDraftPayload): TicketIntake {
     provider: (payload.analysis?.provider as TicketIntake["provider"]) ?? null,
     confidence: payload.analysis?.confidence ?? 0,
     reasons: payload.analysis?.reasons ?? [],
+    purchaseAmount: null,
     create: true,
   };
 }
@@ -541,6 +548,9 @@ export async function confirmTicketAction(formData: FormData): Promise<void> {
     ).run(ticketId, payload.intakeItemId, user.id);
     revalidatePath(EMAIL_INBOX_PATH);
     revalidatePath(TEAMS_INBOX_PATH);
+    revalidatePath(WHATSAPP_INBOX_PATH);
+    revalidatePath(TEAMS_DRAFTS_PATH);
+    revalidatePath(WHATSAPP_DRAFTS_PATH);
   }
 
   logActivity({
@@ -668,6 +678,8 @@ export async function saveTicketDraftAction(formData: FormData): Promise<void> {
     priority: draft.payload.priority,
   });
   revalidatePath("/chamados/rascunhos");
+  revalidatePath(TEAMS_DRAFTS_PATH);
+  revalidatePath(WHATSAPP_DRAFTS_PATH);
   // Fechou a revisão: volta para a tela onde o modal abriu (lista ou rascunhos).
   redirect(formReturnPath(formData) ?? "/chamados/rascunhos");
 }
@@ -907,10 +919,13 @@ export async function deleteTicketDraftAction(formData: FormData): Promise<void>
     priority: draft.payload.priority,
   });
   trashTicketDraft(draft.id);
+  const origin = formReturnPath(formData);
   revalidatePath("/chamados/rascunhos");
   revalidatePath("/chamados/excluidos/rascunhos");
   revalidatePath("/chamados/excluidos");
-  redirect("/chamados/rascunhos?ok=movido");
+  revalidatePath(TEAMS_DRAFTS_PATH);
+  revalidatePath(WHATSAPP_DRAFTS_PATH);
+  redirect(withQuery(origin ?? "/chamados/rascunhos", "ok=movido"));
 }
 
 /** Devolve o rascunho excluído para a lista de rascunhos do autor. */

@@ -368,6 +368,19 @@ export function whatsappMessageHistory(externalId: string): { day: string; text:
   return whatsappDayConversation(row.phone, row.received_at);
 }
 
+/** Canal do chamado aberto pelo WhatsApp: o canal de WhatsApp do cadastro. */
+export function whatsappChannelSlug(): string {
+  const channels = getDb()
+    .prepare("SELECT slug, name FROM form_options WHERE kind = 'canal' ORDER BY id")
+    .all() as Array<{ slug: string; name: string }>;
+  return (
+    channels.find((channel) => channel.slug === "whatsapp")?.slug ??
+    channels.find((channel) => /whats/i.test(channel.name))?.slug ??
+    channels[0]?.slug ??
+    "portal"
+  );
+}
+
 /** Total de mensagens guardadas, para o resumo da tela. */
 export function whatsappMessageCount(): number {
   const row = getDb().prepare("SELECT COUNT(*) AS total FROM whatsapp_messages").get() as {
