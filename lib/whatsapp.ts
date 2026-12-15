@@ -320,6 +320,26 @@ export function whatsappSenderLabels(phones: string[]): Map<string, string> {
 }
 
 /**
+ * Usuário do cadastro dono do número que escreveu no WhatsApp.
+ *
+ * O telefone do celular fica em `equipment.phone_number`, com o responsável em
+ * `equipment.user_id`. Só os dígitos contam, então `(11) 98812-4401` e
+ * `5511988124401` são o mesmo número. Sem telefone no inventário, ninguém.
+ */
+export function whatsappUserByPhone(phone: string): number | undefined {
+  const digits = phoneDigits(phone);
+  if (digits.length < 8) return undefined;
+  const rows = getDb()
+    .prepare(
+      `SELECT e.phone_number, e.user_id
+         FROM equipment e
+        WHERE e.user_id IS NOT NULL AND length(trim(e.phone_number)) > 0`,
+    )
+    .all() as Array<{ phone_number: string; user_id: number }>;
+  return rows.find((row) => phoneDigits(row.phone_number) === digits)?.user_id;
+}
+
+/**
  * Prévia da conversa do dia em uma linha: as duas últimas falas, com quem falou.
  * É o texto que a lista mostra na coluna Mensagem.
  */

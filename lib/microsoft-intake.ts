@@ -25,7 +25,7 @@ import {
   microsoftConnection,
 } from "./microsoft";
 import { listChannels, listEquipmentByUser } from "./queries";
-import { whatsappMessageHistory } from "./whatsapp";
+import { whatsappMessageHistory, whatsappUserByPhone } from "./whatsapp";
 import { createTicketDraft, deleteUserDrafts, type TicketDraftPayload } from "./ticket-drafts";
 import {
   emailOutgoingInstructions,
@@ -124,6 +124,18 @@ function findSender(email: string): IntakeSender | undefined {
         WHERE lower(u.email) = lower(?)`,
     )
     .get(email.trim()) as IntakeSender | undefined;
+}
+
+/** Mesma linha do cadastro de `findSender`, agora pelo id do usuário. */
+function findSenderById(id: number): IntakeSender | undefined {
+  return getDb()
+    .prepare(
+      `SELECT u.id, u.name, u.login, u.branch_id, COALESCE(s.name, '') AS sector_name
+         FROM users u
+         LEFT JOIN sectors s ON s.id = u.sector_id
+        WHERE u.id = ?`,
+    )
+    .get(id) as IntakeSender | undefined;
 }
 
 /**
@@ -424,14 +436,20 @@ export interface IntakePrepareResult {
 
 /**
  * Quem escreveu a mensagem, no cadastro: o remetente do e-mail ou do chat, o dono da
- * conta nos e-mails enviados (ele é quem escreveu) e ninguém no WhatsApp, que chega
- * só com o número do contato.
+ * conta nos e-mails enviados (ele é quem escreveu) e o dono do telefone no WhatsApp,
+ * que chega só com o número do contato.
+ *
+ * O chamado aberto por uma entrada fica com essa pessoa como solicitante, então ela
+ * encontra em Chamados tudo o que abriu por e-mail, Teams e WhatsApp.
  */
 function requesterOf(row: { source: IntakeKind; sender_email: string }, userId = 0): IntakeSender | undefined {
-  if (row.source === "whatsapp") return undefined;
   if (row.source === "email-out") {
     const owner = userId ? accountOwner(userId) : undefined;
     return findSender(owner?.email ?? "");
+  }
+  if (row.source === "whatsapp") {
+    const ownerId = whatsappUserByPhone(row.sender_email);
+    return ownerId ? findSenderById(ownerId) : undefined;
   }
   return findSender(row.sender_email);
 }

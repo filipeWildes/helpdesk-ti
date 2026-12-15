@@ -1168,6 +1168,15 @@ Enquadramento e IA opcional:
 - Janelas modal com bordas arredondadas.
 - **Trocar senha** movido para o topo do quadro do perfil, alinhado à direita ao lado da foto.
 
+### Rodada 212 — Chamados por e-mail, Teams e WhatsApp na caixa do solicitante
+
+- **WhatsApp**: o chamado aberto por uma conversa ficava com quem clicou em “Gerar chamado”, porque a entrada chega só com o número do contato. Agora o número é comparado com o telefone do celular em `equipment.phone_number` e o responsável em `equipment.user_id` vira o solicitante (só os dígitos contam, como na lista da caixa de entrada). `whatsappUserByPhone` faz a busca e `requesterOf` usa o resultado.
+- **E-mail e Teams** já ligavam o remetente ao cadastro pelo e-mail (`users.email`); com isso, o chamado aberto por e-mail, Teams ou WhatsApp fica na caixa de chamados de quem escreveu. Sem cadastro (número ou e-mail desconhecido), o chamado continua com quem clicou em “Gerar chamado”, e o administrador pode trocar o solicitante na edição.
+- A coluna **Canal** passou a aparecer para o solicitante, que assim vê por onde cada chamado entrou.
+- Saiu a faixa **Módulo em desenvolvimento** da caixa de entrada do Teams.
+- Saiu o botão **Enviar avisos por e-mail** do topo do Painel e a ação `sendAlertsDigestAction` (`lib/controllers/dashboard.ts`); os avisos de operação continuam no quadro do Painel.
+- Validação (cópia do banco na 3002, schema v56): a entrada de WhatsApp com o número do cadastro abriu o modal do chamado com o solicitante **Juliana Castro** (id 7); com um número desconhecido, o solicitante voltou a ser o administrador que abriu (id 1). A caixa de entrada do Teams não traz mais “Módulo em desenvolvimento” e o Painel não traz o botão nem as mensagens de resumo. A lista do solicitante mostra a coluna **Canal**. `tsc --noEmit` e `next build` aprovados. A tela não foi vista no navegador.
+
 ### Rodada 211 — Caixa de entrada do Teams sem a coluna Origem
 
 - A coluna **Origem** saiu da lista **Últimas entradas analisadas** do Teams, como já tinha saído do WhatsApp: a tela é de um canal só, então toda linha seria “Teams”. A tabela ficou com **Nº**, **Remetente**, **Mensagem**, **Chamado**, **Quando** e **Ações**.

@@ -2,8 +2,7 @@
  * Avisos de operação: falhas de integração e prazos de SLA que precisam de ação.
  *
  * O painel lê esta lista a cada abertura. A ideia é que a falha apareça sozinha,
- * em vez de esperar alguém abrir a tela certa. Nenhum aviso envia mensagem: o
- * resumo por e-mail é disparado pelo botão do painel.
+ * em vez de esperar alguém abrir a tela certa. Nenhum aviso envia mensagem.
  */
 
 import { getDb } from "./db";

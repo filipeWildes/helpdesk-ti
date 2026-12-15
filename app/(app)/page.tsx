@@ -30,7 +30,6 @@ import { ModalForm } from "@/components/modal-form";
 import { TicketCreateForm } from "@/components/ticket-create-form";
 import { TICKET_PENDING } from "@/components/ticket-pending";
 import { systemAlerts } from "@/lib/system-alerts";
-import { sendAlertsDigestAction } from "@/lib/controllers/dashboard";
 
 /** Primeira linha da mensagem, curta o bastante para caber em um aviso. */
 function excerpt(body: string): string {
@@ -478,14 +477,6 @@ export default async function DashboardPage({
         }
         action={
           <div className="flex flex-wrap gap-2">
-            {isAdmin && operationAlerts.length ? (
-              <form action={sendAlertsDigestAction}>
-                <button type="submit" className={buttonSecondary}>
-                  <Icon name="email" className="h-4 w-4" />
-                  Enviar avisos por e-mail
-                </button>
-              </form>
-            ) : null}
             {isAdmin ? (
               <Link href="/relatorios" className={buttonSuccess}>
                 <Icon name="relatorio" className="h-4 w-4" />
@@ -515,32 +506,6 @@ export default async function DashboardPage({
           </div>
         }
       />
-
-      {params.ok === "resumo" ? (
-        <div className="alert-inline alert-inline-success">
-          Resumo dos avisos enviado para os administradores com e-mail no cadastro.
-        </div>
-      ) : null}
-      {params.ok === "resumo-vazio" ? (
-        <div className="alert-inline alert-inline-info">
-          Nenhum aviso aberto agora, então nada foi enviado.
-        </div>
-      ) : null}
-      {params.erro === "resumo-envio" ? (
-        <div className="alert-inline alert-inline-error">
-          O Microsoft 365 recusou o resumo. Confira as credenciais em Configurações de e-mail.
-        </div>
-      ) : null}
-      {params.erro === "resumo-remetente" ? (
-        <div className="alert-inline alert-inline-error">
-          Esta conta não tem e-mail no cadastro e não pode enviar o resumo.
-        </div>
-      ) : null}
-      {params.erro === "resumo-destinatario" ? (
-        <div className="alert-inline alert-inline-error">
-          Nenhum administrador tem e-mail no cadastro para receber o resumo.
-        </div>
-      ) : null}
 
       {/* O quadro de avisos fica no topo do painel; itens novos também viram quadros flutuantes. */}
       {/* O quadro fica sempre visível: sem avisos, mostra o contorno verde. */}

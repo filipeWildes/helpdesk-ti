@@ -17,7 +17,7 @@ export const TICKET_COLUMNS: TicketColumn[] = [
   { key: "sla", label: "SLA", adminOnly: true },
   { key: "assignee", label: "Responsável" },
   { key: "requester", label: "Solicitante", hideForRequester: true },
-  { key: "channel", label: "Canal", hideForRequester: true },
+  { key: "channel", label: "Canal" },
   { key: "sector", label: "Setor" },
   { key: "team", label: "Fila" },
   { key: "updated", label: "Atualizado" },
@@ -26,7 +26,7 @@ export const TICKET_COLUMNS: TicketColumn[] = [
 const DEFAULTS: Record<Role, string[]> = {
   admin: ["status", "priority", "sla", "assignee", "requester", "channel", "sector", "team", "updated"],
   agente: ["status", "priority", "assignee", "requester", "channel", "sector", "team", "updated"],
-  solicitante: ["status", "priority", "assignee", "sector", "team", "updated"],
+  solicitante: ["status", "priority", "channel", "assignee", "sector", "team", "updated"],
 };
 
 /** Colunas que o papel pode ver, independente da preferência salva. */
